@@ -147,7 +147,13 @@ final class KeyboardViewController: UIInputViewController {
     private func apply(_ d: Delta) {
         for _ in 0..<d.del { textDocumentProxy.deleteBackward() }
         if !d.ins.isEmpty { textDocumentProxy.insertText(d.ins) }
-        if let key = d.key {
+        if d.key == "delete" {
+            // Xóa phía sau con trỏ: dời qua 1 ký tự rồi xóa lùi.
+            if let next = textDocumentProxy.documentContextAfterInput?.first {
+                textDocumentProxy.adjustTextPosition(byCharacterOffset: next.utf16.count)
+                textDocumentProxy.deleteBackward()
+            }
+        } else if let key = d.key {
             let p = textDocumentProxy
             let offset = cursorOffset(key: key, before: p.documentContextBeforeInput ?? "",
                                       after: p.documentContextAfterInput ?? "")

@@ -12,12 +12,13 @@ struct RemoteKeysApp: App {
 struct ContentView: View {
     let sender: Sender
     @Environment(\.scenePhase) private var phase
+    @Environment(\.verticalSizeClass) private var verticalSize
     @State private var clearToken = 0
     @State private var showHelp = false
 
     var body: some View {
         NavigationStack {
-            TypingView(onDelta: sender.send, clearToken: clearToken)
+            TypingView(onDelta: sender.send, clearToken: clearToken, landscape: verticalSize == .compact)
                 .padding(.horizontal)
                 .navigationTitle(sender.status)
                 .navigationBarTitleDisplayMode(.inline)
@@ -60,7 +61,8 @@ struct HelpView: View {
                     Text("1. Cùng Wi-Fi (hoặc hotspot) với máy nhận.")
                     Text("2. Mở app RemoteKeys và để màn hình này mở.")
                     Text("3. Bấm Cho phép khi máy nhận kết nối, rồi gõ.")
-                    Text("4. Thanh ← ↑ ↓ → trên bàn phím di chuyển con trỏ ở máy nhận. Giữ để lặp.")
+                    Text("4. Cụm Home ↑ End / ← ↓ → trên bàn phím di chuyển con trỏ ở máy nhận. Giữ để lặp.")
+                    Text("5. Xoay ngang để dùng bàn phím 65% (Telex, nút VI/EN). Nút 65% / nút bàn phím để đổi qua lại.")
                 }
                 Section("Lưu ý") {
                     Text("Dữ liệu gõ gửi qua Wi-Fi chưa mã hóa. Không gõ mật khẩu trên mạng công cộng.")

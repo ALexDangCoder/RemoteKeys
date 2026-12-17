@@ -1,5 +1,5 @@
 // Self-check for Shared/Delta.swift. Run:
-//   swiftc Shared/Delta.swift Checks/main.swift -o /tmp/rk-check && /tmp/rk-check
+//   swiftc Shared/Delta.swift RemoteKeys/Telex.swift Checks/main.swift -o /tmp/rk-check && /tmp/rk-check
 
 import Foundation
 
@@ -54,5 +54,33 @@ assert(press("down", "abc\nde", 1) == 5)      // giữ cột 1
 assert(press("down", "abcd\nx", 3) == 6)      // dòng dưới ngắn hơn: về cuối
 assert(press("down", "abc", 1) == 3)           // dòng cuối: về cuối
 assert(press("up", "😀b\nxyz", 7) == 3)       // cột 1 sau emoji
+
+assert(press("home", "abc\nde", 6) == 4)
+assert(press("home", "abc", 2) == 0)
+assert(press("end", "abc\nde", 1) == 3)
+assert(press("end", "abc", 1) == 3)
+assert(press("pgup", "a\nb\nc", 5) == 0)   // lên tới dòng đầu rồi về đầu văn bản
+assert(press("pgdn", "a\nb\nc", 0) == 5)
+let many = (1...20).map(String.init).joined(separator: "\n")
+assert(press("pgdn", many, 0) == Array(many.utf16).count - (many.split(separator: "\n").dropFirst(pageLines).joined(separator: "\n").utf16.count))
+
+// Telex
+func tx(_ s: String) -> String { var t = Telex(); s.forEach { t.type($0) }; return t.text }
+let telexCases: [(String, String)] = [
+    ("tieengs", "tiếng"), ("vieetj", "việt"), ("dduwowngf", "đường"), ("hoaf", "hòa"),
+    ("toans", "toán"), ("hoasn", "hoán"), ("nguyeenx", "nguyễn"), ("quas", "quá"),
+    ("giaf", "già"), ("gif", "gì"), ("aaa", "aa"), ("ass", "as"), ("asz", "a"),
+    ("Vieetj", "Việt"), ("DDAAU", "ĐÂU"), ("khoong", "không"), ("truwowcs", "trước"),
+    ("truowcs", "trước"), ("muwa", "mưa"), ("nguwowif", "người"), ("thuyr", "thủy"),
+    ("ngoaif", "ngoài"), ("khuyas", "khuýa"), ("ddd", "dd"), ("w", "ư"), ("xoawn", "xoăn"),
+]
+for (keys, want) in telexCases {
+    assert(tx(keys) == want, "telex \(keys) -> \(tx(keys)), muốn \(want)")
+}
+var bs = Telex()
+"tieengs".forEach { bs.type($0) }
+assert(bs.backspace() && bs.text == "tiến")
+var empty = Telex()
+assert(!empty.backspace())
 
 print("OK")

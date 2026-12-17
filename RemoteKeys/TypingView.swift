@@ -1,11 +1,14 @@
 import SwiftUI
 import UIKit
 
-/// Ô gõ dùng bàn phím hệ thống. Mỗi lần chữ đã chốt thay đổi thì gửi Delta so với lần trước.
+/// Ô gõ. Dọc: bàn phím iOS + cụm phím chữ T phía trên. Ngang: bàn phím 65% có Telex.
+/// Mỗi thay đổi gửi đi một Delta so với lần trước.
 struct TypingView: UIViewRepresentable {
     let onDelta: (Delta) -> Void
     /// Tăng giá trị này để xóa ô (chỉ xóa bên gửi, không xóa chữ đã gửi sang máy nhận).
     let clearToken: Int
+    /// Xoay ngang thì tự dùng bàn phím 65%.
+    let landscape: Bool
 
     func makeCoordinator() -> Coordinator { Coordinator(onDelta: onDelta) }
 
@@ -13,67 +16,178 @@ struct TypingView: UIViewRepresentable {
         let v = BackspaceTextView()
         v.font = .preferredFont(forTextStyle: .title2)
         v.adjustsFontForContentSizeCategory = true
-        v.delegate = context.coordinator
+        let c = context.coordinator
+        v.delegate = c
+        c.textView = v
+        c.landscape = landscape
         // Ô trống mà bấm xóa thì UITextView không báo thay đổi: tự gửi 1 lần xóa.
-        v.onEmptyBackspace = { onDelta(Delta(del: 1, ins: "")) }
-        v.inputAccessoryView = arrowBar { [weak v, coordinator = context.coordinator] key in
-            // Con trỏ bên nhận đã rời chỗ cũ: bắt đầu buffer mới để diff không xóa nhầm chữ ở vị trí mới.
-            v?.text = ""
-            coordinator.sent = ""
-            onDelta(Delta(del: 0, ins: "", key: key))
-        }
+        v.onEmptyBackspace = { [weak c] in c?.emit(Delta(del: 1, ins: "")) }
+        c.useKeyboard65(landscape)
         DispatchQueue.main.async { v.becomeFirstResponder() }
         return v
     }
 
-    /// Thanh ← ↑ ↓ → nằm trên bàn phím hệ thống. Giữ phím để lặp.
-    private func arrowBar(onKey: @escaping (String) -> Void) -> UIView {
-        let keys = [("left", "arrow.left", "Trái"), ("up", "arrow.up", "Lên"),
-                    ("down", "arrow.down", "Xuống"), ("right", "arrow.right", "Phải")]
-        let buttons = keys.map { key, symbol, label in
-            let b = RepeatButton(configuration: .gray())
-            b.configuration?.image = UIImage(systemName: symbol)
-            b.accessibilityLabel = label
-            b.onFire = { onKey(key) }
-            return b
-        }
-        let stack = UIStackView(arrangedSubviews: buttons)
-        stack.distribution = .fillEqually
-        stack.spacing = 8
-        stack.translatesAutoresizingMaskIntoConstraints = false
-
-        let bar = UIInputView(frame: CGRect(x: 0, y: 0, width: 0, height: 52), inputViewStyle: .keyboard)
-        bar.autoresizingMask = .flexibleWidth
-        bar.addSubview(stack)
-        NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: bar.layoutMarginsGuide.leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: bar.layoutMarginsGuide.trailingAnchor),
-            stack.topAnchor.constraint(equalTo: bar.topAnchor, constant: 6),
-            stack.bottomAnchor.constraint(equalTo: bar.bottomAnchor, constant: -6),
-        ])
-        return bar
-    }
-
     func updateUIView(_ v: BackspaceTextView, context: Context) {
         let c = context.coordinator
-        guard c.clearToken != clearToken else { return }
-        c.clearToken = clearToken
-        v.text = ""
-        c.sent = ""
+        if c.clearToken != clearToken {
+            c.clearToken = clearToken
+            c.resetBuffer()
+        }
+        if c.landscape != landscape {
+            c.landscape = landscape
+            c.useKeyboard65(landscape)
+        }
     }
 
     final class Coordinator: NSObject, UITextViewDelegate {
         let onDelta: (Delta) -> Void
+        weak var textView: BackspaceTextView?
+        /// Chữ máy nhận đã có từ lần reset gần nhất, ngay trước con trỏ.
         var sent = ""
         var clearToken = 0
+        var landscape = false
+        private var telex = Telex()
+        private lazy var keyboard65: Keyboard65View = {
+            let k = Keyboard65View()
+            k.onEvent = { [weak self] in self?.handle($0) }
+            return k
+        }()
+        private lazy var navBar: UIView = makeNavBar()
 
         init(onDelta: @escaping (Delta) -> Void) { self.onDelta = onDelta }
+
+        // MARK: Bàn phím iOS
 
         func textViewDidChange(_ tv: UITextView) {
             guard tv.markedTextRange == nil else { return } // đang soạn (IME), chờ chốt
             let d = diff(old: sent, new: tv.text)
             sent = tv.text
             onDelta(d)
+        }
+
+        // MARK: Gửi
+
+        /// Áp Delta lên ô gõ bên này cho khớp rồi gửi đi.
+        func emit(_ d: Delta) {
+            guard let tv = textView else { return }
+            tv.text = String(tv.text.dropLast(d.del)) + d.ins
+            sent = tv.text
+            onDelta(d)
+        }
+
+        /// Con trỏ bên nhận sắp rời chỗ cũ: bắt đầu buffer mới để diff không xóa nhầm chữ ở vị trí mới.
+        func resetBuffer() {
+            textView?.text = ""
+            sent = ""
+            telex.reset()
+        }
+
+        private func press(_ key: String) {
+            resetBuffer()
+            onDelta(Delta(del: 0, ins: "", key: key))
+        }
+
+        // MARK: Đổi bàn phím
+
+        func useKeyboard65(_ on: Bool) {
+            guard let tv = textView else { return }
+            telex.reset()
+            if on {
+                let screen = tv.window?.windowScene?.screen.bounds.size ?? CGSize(width: 393, height: 852)
+                keyboard65.preferredHeight = landscape ? min(screen.width, screen.height) * 0.68 : 270
+                tv.inputView = keyboard65
+                tv.inputAccessoryView = nil
+            } else {
+                tv.inputView = nil
+                tv.inputAccessoryView = navBar
+            }
+            tv.reloadInputViews()
+        }
+
+        // MARK: Bàn phím 65%
+
+        private func handle(_ e: Keyboard65View.Event) {
+            switch e {
+            case .text(let ch):
+                if keyboard65.vietnamese, ch.isASCII, ch.isLetter {
+                    let old = telex.text
+                    telex.type(ch)
+                    emit(diff(old: old, new: telex.text))
+                } else {
+                    telex.reset()
+                    emit(Delta(del: 0, ins: String(ch)))
+                }
+            case .space: telex.reset(); emit(Delta(del: 0, ins: " "))
+            case .enter: telex.reset(); emit(Delta(del: 0, ins: "\n"))
+            case .tab: telex.reset(); emit(Delta(del: 0, ins: "\t"))
+            case .backspace:
+                let old = telex.text
+                emit(telex.backspace() ? diff(old: old, new: telex.text) : Delta(del: 1, ins: ""))
+            case .delete: press("delete")
+            case .nav(let key): press(key)
+            case .langChanged: telex.reset()
+            case .switchKeyboard: useKeyboard65(false)
+            }
+        }
+
+        // MARK: Cụm phím chữ T trên bàn phím iOS
+
+        /// Trái: nút sang bàn phím 65%. Phải: Home ↑ End / ← ↓ →, giữ để lặp.
+        private func makeNavBar() -> UIView {
+            func key(_ symbol: String?, _ title: String?, _ label: String, repeats: Bool = true,
+                     _ action: @escaping () -> Void) -> UIButton {
+                let b = RepeatButton(configuration: .gray())
+                b.repeats = repeats
+                b.configuration?.image = symbol.map { UIImage(systemName: $0) } ?? nil
+                b.configuration?.attributedTitle = title.map {
+                    AttributedString($0, attributes: AttributeContainer([.font: UIFont.systemFont(ofSize: 15, weight: .medium)]))
+                }
+                b.configuration?.titleLineBreakMode = .byClipping
+                b.configuration?.imagePadding = 4
+                b.configuration?.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4)
+                b.accessibilityLabel = label
+                b.onFire = action
+                return b
+            }
+            let nav: (String) -> () -> Void = { k in { [weak self] in self?.press(k) } }
+            func row(_ views: [UIView]) -> UIStackView {
+                let s = UIStackView(arrangedSubviews: views)
+                s.distribution = .fillEqually
+                s.spacing = 6
+                return s
+            }
+            let cluster = UIStackView(arrangedSubviews: [
+                row([key(nil, "Home", "Đầu dòng", nav("home")), key("arrow.up", nil, "Lên", nav("up")),
+                     key(nil, "End", "Cuối dòng", nav("end"))]),
+                row([key("arrow.left", nil, "Trái", nav("left")), key("arrow.down", nil, "Xuống", nav("down")),
+                     key("arrow.right", nil, "Phải", nav("right"))]),
+            ])
+            cluster.axis = .vertical
+            cluster.distribution = .fillEqually
+            cluster.spacing = 6
+
+            let toggle = key("keyboard", "65%", "Bàn phím 65%", repeats: false) { [weak self] in self?.useKeyboard65(true) }
+            let left = UIStackView(arrangedSubviews: [toggle, UIView()])
+            left.axis = .vertical
+            left.distribution = .fillEqually
+            left.spacing = 6
+
+            let content = UIStackView(arrangedSubviews: [left, UIView(), cluster])
+            content.spacing = 6
+            content.translatesAutoresizingMaskIntoConstraints = false
+
+            let bar = UIInputView(frame: CGRect(x: 0, y: 0, width: 0, height: 100), inputViewStyle: .keyboard)
+            bar.autoresizingMask = .flexibleWidth
+            bar.addSubview(content)
+            NSLayoutConstraint.activate([
+                content.leadingAnchor.constraint(equalTo: bar.layoutMarginsGuide.leadingAnchor),
+                content.trailingAnchor.constraint(equalTo: bar.layoutMarginsGuide.trailingAnchor),
+                content.topAnchor.constraint(equalTo: bar.topAnchor, constant: 6),
+                content.bottomAnchor.constraint(equalTo: bar.bottomAnchor, constant: -6),
+                left.widthAnchor.constraint(equalToConstant: 96),
+                cluster.widthAnchor.constraint(equalToConstant: 3 * 64 + 12),
+            ])
+            return bar
         }
     }
 }
@@ -87,9 +201,10 @@ final class BackspaceTextView: UITextView {
     }
 }
 
-/// Bắn 1 lần khi chạm; giữ quá 0,4 giây thì lặp mỗi 0,07 giây cho tới khi nhả.
+/// Bắn 1 lần khi chạm; nếu `repeats`, giữ quá 0,4 giây thì lặp mỗi 0,07 giây cho tới khi nhả.
 final class RepeatButton: UIButton {
     var onFire: (() -> Void)?
+    var repeats = true
     private var timer: Timer?
 
     convenience init(configuration: UIButton.Configuration) {
@@ -101,6 +216,7 @@ final class RepeatButton: UIButton {
 
     @objc private func down() {
         onFire?()
+        guard repeats else { return }
         timer = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: false) { [weak self] _ in
             self?.timer = Timer.scheduledTimer(withTimeInterval: 0.07, repeats: true) { [weak self] _ in
                 self?.onFire?()

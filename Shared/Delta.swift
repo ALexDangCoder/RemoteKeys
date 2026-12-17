@@ -6,7 +6,7 @@ let serviceType = "_remotekeys._tcp"
 struct Delta: Codable, Equatable {
     var del: Int
     var ins: String
-    /// Arrow key: "left", "right", "up", "down". Omitted from JSON when nil.
+    /// Nav key: "left", "right", "up", "down", "home", "end", "pgup", "pgdn", "delete". Omitted from JSON when nil.
     var key: String? = nil
 
     var isEmpty: Bool { del == 0 && ins.isEmpty && key == nil }
@@ -62,7 +62,27 @@ func cursorOffset(key: String, before: String, after: String) -> Int {
         let lines = after.split(separator: "\n", omittingEmptySubsequences: false)
         guard lines.count >= 2 else { return after.utf16.count }
         return String(lines[0]).utf16.count + 1 + String(lines[1].prefix(column)).utf16.count
+    case "home":
+        let lines = before.split(separator: "\n", omittingEmptySubsequences: false)
+        return -String(lines[lines.count - 1]).utf16.count
+    case "end":
+        return String(after.split(separator: "\n", omittingEmptySubsequences: false)[0]).utf16.count
+    case "pgup", "pgdn":
+        // Lặp up/down trên bản sao context, vì proxy không cập nhật context ngay sau mỗi lần dời con trỏ.
+        var b = before, a = after, total = 0
+        for _ in 0..<pageLines {
+            let off = cursorOffset(key: key == "pgup" ? "up" : "down", before: b, after: a)
+            if off == 0 { break }
+            let u = Array((b + a).utf16), cur = b.utf16.count + off
+            b = String(decoding: u[..<cur], as: UTF16.self)
+            a = String(decoding: u[cur...], as: UTF16.self)
+            total += off
+        }
+        return total
     default:
         return 0
     }
 }
+
+/// Số dòng PgUp/PgDn nhảy mỗi lần.
+let pageLines = 8
