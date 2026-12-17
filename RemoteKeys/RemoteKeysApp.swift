@@ -60,6 +60,7 @@ struct HelpView: View {
                     Text("1. Cùng Wi-Fi (hoặc hotspot) với máy nhận.")
                     Text("2. Mở app RemoteKeys và để màn hình này mở.")
                     Text("3. Bấm Cho phép khi máy nhận kết nối, rồi gõ.")
+                    Text("4. Thanh ← ↑ ↓ → trên bàn phím di chuyển con trỏ ở máy nhận. Giữ để lặp.")
                 }
                 Section("Lưu ý") {
                     Text("Dữ liệu gõ gửi qua Wi-Fi chưa mã hóa. Không gõ mật khẩu trên mạng công cộng.")

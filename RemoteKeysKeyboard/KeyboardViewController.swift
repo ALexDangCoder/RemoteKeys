@@ -2,7 +2,6 @@ import Network
 import UIKit
 
 /// Máy nhận: tìm máy gõ qua Bonjour, nối TCP, áp từng Delta vào ô đang nhập.
-// ponytail: chỉ nhận chữ, chưa có phím mũi tên. Thêm textDocumentProxy.adjustTextPosition khi cần.
 final class KeyboardViewController: UIInputViewController {
     private let lastSenderKey = "lastSender"
     private var browser: NWBrowser?
@@ -148,5 +147,11 @@ final class KeyboardViewController: UIInputViewController {
     private func apply(_ d: Delta) {
         for _ in 0..<d.del { textDocumentProxy.deleteBackward() }
         if !d.ins.isEmpty { textDocumentProxy.insertText(d.ins) }
+        if let key = d.key {
+            let p = textDocumentProxy
+            let offset = cursorOffset(key: key, before: p.documentContextBeforeInput ?? "",
+                                      after: p.documentContextAfterInput ?? "")
+            if offset != 0 { p.adjustTextPosition(byCharacterOffset: offset) }
+        }
     }
 }

@@ -29,4 +29,30 @@ buf.append(Data(",\"ins\":\"\"}\n".utf8))
 assert(takeDeltas(from: &buf) == [Delta(del: 2, ins: "")])
 assert(buf.isEmpty)
 
+// Delta có phím mũi tên: key nil không xuất hiện trong JSON, key có thì đi qua dây nguyên vẹn.
+assert(!String(decoding: Delta(del: 1, ins: "a").line, as: UTF8.self).contains("key"))
+var kbuf = Delta(del: 0, ins: "", key: "up").line
+assert(takeDeltas(from: &kbuf) == [Delta(del: 0, ins: "", key: "up")])
+assert(!Delta(del: 0, ins: "", key: "left").isEmpty)
+
+/// Bấm phím trên chuỗi `s` với con trỏ ở vị trí UTF-16 `cur`, trả vị trí mới.
+func press(_ key: String, _ s: String, _ cur: Int) -> Int {
+    let u = Array(s.utf16)
+    let before = String(decoding: u[..<cur], as: UTF16.self)
+    let after = String(decoding: u[cur...], as: UTF16.self)
+    return cur + cursorOffset(key: key, before: before, after: after)
+}
+assert(press("left", "abc", 2) == 1)
+assert(press("left", "abc", 0) == 0)
+assert(press("right", "abc", 3) == 3)
+assert(press("left", "a😀", 3) == 1)          // emoji = 2 đơn vị UTF-16
+assert(press("right", "Tiếng", 2) == 3)
+assert(press("up", "abc\nde", 6) == 2)        // giữ cột 2
+assert(press("up", "ab\nxyz", 6) == 2)        // dòng trên ngắn hơn: về cuối dòng trên
+assert(press("up", "abc", 2) == 0)             // dòng đầu: về đầu
+assert(press("down", "abc\nde", 1) == 5)      // giữ cột 1
+assert(press("down", "abcd\nx", 3) == 6)      // dòng dưới ngắn hơn: về cuối
+assert(press("down", "abc", 1) == 3)           // dòng cuối: về cuối
+assert(press("up", "😀b\nxyz", 7) == 3)       // cột 1 sau emoji
+
 print("OK")

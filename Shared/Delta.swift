@@ -2,12 +2,14 @@ import Foundation
 
 let serviceType = "_remotekeys._tcp"
 
-/// One edit sent over the wire: delete `del` characters backward, then insert `ins`.
+/// One edit sent over the wire: delete `del` characters backward, insert `ins`, then press arrow `key`.
 struct Delta: Codable, Equatable {
     var del: Int
     var ins: String
+    /// Arrow key: "left", "right", "up", "down". Omitted from JSON when nil.
+    var key: String? = nil
 
-    var isEmpty: Bool { del == 0 && ins.isEmpty }
+    var isEmpty: Bool { del == 0 && ins.isEmpty && key == nil }
 
     /// Newline-framed JSON. JSONEncoder escapes "\n" inside `ins`, so framing stays safe.
     var line: Data {
@@ -36,4 +38,31 @@ func takeDeltas(from buffer: inout Data) -> [Delta] {
         if let d = try? JSONDecoder().decode(Delta.self, from: line) { out.append(d) }
     }
     return out
+}
+
+/// Cursor offset for textDocumentProxy.adjustTextPosition(byCharacterOffset:), which counts UTF-16 units.
+/// `before`/`after` are the proxy's documentContextBeforeInput/AfterInput.
+/// Up/down keep the column (in Characters); with no line above/below they jump to start/end.
+// ponytail: up/down only see the context iOS hands the keyboard (usually the current paragraph and a bit around it).
+func cursorOffset(key: String, before: String, after: String) -> Int {
+    switch key {
+    case "left":
+        return -(before.last?.utf16.count ?? 0)
+    case "right":
+        return after.first?.utf16.count ?? 0
+    case "up":
+        let lines = before.split(separator: "\n", omittingEmptySubsequences: false)
+        let current = lines[lines.count - 1]
+        guard lines.count >= 2 else { return -before.utf16.count }
+        let prev = lines[lines.count - 2]
+        let skipped = prev.dropFirst(current.count) // phần dòng trên nằm sau cột hiện tại
+        return -(String(current).utf16.count + 1 + String(skipped).utf16.count)
+    case "down":
+        let column = before.split(separator: "\n", omittingEmptySubsequences: false).last?.count ?? 0
+        let lines = after.split(separator: "\n", omittingEmptySubsequences: false)
+        guard lines.count >= 2 else { return after.utf16.count }
+        return String(lines[0]).utf16.count + 1 + String(lines[1].prefix(column)).utf16.count
+    default:
+        return 0
+    }
 }
