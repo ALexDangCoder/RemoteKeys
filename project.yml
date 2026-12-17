@@ -26,6 +26,8 @@ targets:
       path: RemoteKeys/Info.plist
       properties:
         CFBundleDisplayName: RemoteKeys
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
@@ -42,6 +44,8 @@ targets:
       path: RemoteKeysKeyboard/Info.plist
       properties:
         CFBundleDisplayName: RemoteKeys
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSLocalNetworkUsageDescription: Tìm và kết nối với iPhone đang làm bàn phím trong cùng mạng Wi-Fi.
         NSBonjourServices: [_remotekeys._tcp]
         NSExtension:
