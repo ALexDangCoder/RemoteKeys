@@ -83,4 +83,14 @@ assert(bs.backspace() && bs.text == "tiến")
 var empty = Telex()
 assert(!empty.backspace())
 
+// HID: ký tự → mã phím US
+assert(HIDKeys.usage(for: "a")! == (0x04, false))
+assert(HIDKeys.usage(for: "Z")! == (0x1D, true))
+assert(HIDKeys.usage(for: "0")! == (0x27, false))
+assert(HIDKeys.usage(for: "!")! == (0x1E, true))
+assert(HIDKeys.usage(for: "?")! == (0x38, true))
+assert(HIDKeys.usage(for: "\n")! == (0x28, false))
+assert(HIDKeys.usage(for: "â") == nil)
+assert(HIDKeys.reportMap.count == 101)
+
 print("OK")

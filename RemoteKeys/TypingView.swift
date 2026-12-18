@@ -9,6 +9,8 @@ struct TypingView: UIViewRepresentable {
     let clearToken: Int
     /// Xoay ngang thì tự dùng bàn phím 65%.
     let landscape: Bool
+    /// Chế độ Bluetooth gửi mã phím thô: chỉ bàn phím ASCII, tắt Telex trong app (máy kia tự bỏ dấu).
+    let bluetooth: Bool
 
     func makeCoordinator() -> Coordinator { Coordinator(onDelta: onDelta) }
 
@@ -20,6 +22,7 @@ struct TypingView: UIViewRepresentable {
         v.delegate = c
         c.textView = v
         c.landscape = landscape
+        c.setBluetooth(bluetooth)
         // Ô trống mà bấm xóa thì UITextView không báo thay đổi: tự gửi 1 lần xóa.
         v.onEmptyBackspace = { [weak c] in c?.emit(Delta(del: 1, ins: "")) }
         c.useKeyboard65(landscape)
@@ -33,6 +36,7 @@ struct TypingView: UIViewRepresentable {
             c.clearToken = clearToken
             c.resetBuffer()
         }
+        if c.bluetooth != bluetooth { c.setBluetooth(bluetooth) }
         if c.landscape != landscape {
             c.landscape = landscape
             c.useKeyboard65(landscape)
@@ -46,6 +50,7 @@ struct TypingView: UIViewRepresentable {
         var sent = ""
         var clearToken = 0
         var landscape = false
+        private(set) var bluetooth = false
         private var telex = Telex()
         private lazy var keyboard65: Keyboard65View = {
             let k = Keyboard65View()
@@ -89,6 +94,15 @@ struct TypingView: UIViewRepresentable {
 
         // MARK: Đổi bàn phím
 
+        func setBluetooth(_ on: Bool) {
+            bluetooth = on
+            keyboard65.vietnamese = !on
+            textView?.keyboardType = on ? .asciiCapable : .default
+            textView?.autocorrectionType = on ? .no : .default
+            resetBuffer()
+            textView?.reloadInputViews()
+        }
+
         func useKeyboard65(_ on: Bool) {
             guard let tv = textView else { return }
             telex.reset()
@@ -109,7 +123,7 @@ struct TypingView: UIViewRepresentable {
         private func handle(_ e: Keyboard65View.Event) {
             switch e {
             case .text(let ch):
-                if keyboard65.vietnamese, ch.isASCII, ch.isLetter {
+                if keyboard65.vietnamese, !bluetooth, ch.isASCII, ch.isLetter {
                     let old = telex.text
                     telex.type(ch)
                     emit(diff(old: old, new: telex.text))

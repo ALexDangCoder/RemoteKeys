@@ -8,7 +8,7 @@ final class Keyboard65View: UIInputView, UIInputViewAudioFeedback {
     }
 
     var onEvent: ((Event) -> Void)?
-    private(set) var vietnamese = true
+    var vietnamese = true { didSet { refreshLabels() } }
     /// Chiều cao bàn phím; Coordinator đặt theo hướng màn hình.
     var preferredHeight: CGFloat = 260 {
         didSet { frame.size.height = preferredHeight; invalidateIntrinsicContentSize() }

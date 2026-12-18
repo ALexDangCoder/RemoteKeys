@@ -1,0 +1,202 @@
+import CoreBluetooth
+import Observation
+
+/// Biến máy này thành bàn phím + chuột Bluetooth thật (HID over GATT).
+/// Máy kia ghép đôi trong Cài đặt › Bluetooth, không cần cài app.
+/// - iOS chặn UUID 16-bit của SIG (0x1812...) khi thêm dịch vụ, nhưng nhận dạng 128-bit đầy đủ.
+/// - Report bắt buộc mã hóa: máy kia truy cập là iOS tự hiện hộp ghép đôi.
+/// - Máy kia đăng ký nhận xong thì gửi ngay một report rỗng, không thì có máy đứng chờ.
+@Observable
+final class BluetoothHID: NSObject, CBPeripheralManagerDelegate {
+    private(set) var status = "Bluetooth: đang bật"
+    /// Đang ở chế độ Bluetooth. ContentView đọc cờ này lúc gửi để chọn đường đi.
+    private(set) var isOn = false
+
+    @ObservationIgnored private var manager: CBPeripheralManager?
+    @ObservationIgnored private var keyboardChar: CBMutableCharacteristic?
+    @ObservationIgnored private var mouseChar: CBMutableCharacteristic?
+    @ObservationIgnored private var added = 0
+    @ObservationIgnored private var subscribers = Set<UUID>()
+    /// Report chưa gửi được vì hàng đợi CoreBluetooth đầy; gửi tiếp khi iOS báo sẵn sàng.
+    @ObservationIgnored private var pending: [(Data, CBMutableCharacteristic)] = []
+    /// Chuyển động chuột dồn lại khi đang nghẽn, để con trỏ không trễ dần.
+    @ObservationIgnored private var carry = (dx: 0, dy: 0, wheel: 0)
+    @ObservationIgnored private var buttons: UInt8 = 0
+
+    private static func uuid(_ short: String) -> CBUUID {
+        CBUUID(string: "0000\(short)-0000-1000-8000-00805F9B34FB")
+    }
+
+    func start() {
+        isOn = true
+        if let m = manager { if m.state == .poweredOn { setUp(m) } }
+        else { manager = CBPeripheralManager(delegate: self, queue: nil) }
+    }
+
+    func stop() {
+        isOn = false
+        manager?.stopAdvertising()
+        manager?.removeAllServices()
+        keyboardChar = nil
+        mouseChar = nil
+        subscribers.removeAll()
+        pending.removeAll()
+    }
+
+    // MARK: Gửi phím
+
+    /// Áp Delta (cùng định dạng chế độ Wi-Fi) thành phím bấm.
+    func send(_ d: Delta) {
+        for _ in 0..<d.del { tap(HIDKeys.backspace) }
+        for c in d.ins {
+            // ponytail: chữ có dấu bị bỏ qua, gõ Telex thô và bật Telex cho bàn phím phần cứng ở máy kia
+            if let (u, shift) = HIDKeys.usage(for: c) { tap(u, modifiers: shift ? HIDKeys.leftShift : 0) }
+        }
+        if let k = d.key, let u = HIDKeys.nav[k] { tap(u) }
+    }
+
+    private func tap(_ usage: UInt8, modifiers: UInt8 = 0) {
+        guard let c = keyboardChar else { return }
+        enqueue(Data([modifiers, 0, usage, 0, 0, 0, 0, 0]), c)
+        enqueue(Data(count: 8), c)
+    }
+
+    // MARK: Gửi chuột
+
+    func move(dx: Int, dy: Int, wheel: Int = 0) {
+        carry.dx += dx; carry.dy += dy; carry.wheel += wheel
+        if pending.isEmpty { flushMouse() }
+    }
+
+    func click(_ button: UInt8) {
+        guard let c = mouseChar else { return }
+        enqueue(Data([button, 0, 0, 0]), c)
+        enqueue(Data([buttons, 0, 0, 0]), c)
+    }
+
+    /// Giữ/nhả nút trái để kéo thả.
+    func hold(_ down: Bool) {
+        guard let c = mouseChar else { return }
+        buttons = down ? 1 : 0
+        enqueue(Data([buttons, 0, 0, 0]), c)
+    }
+
+    private func flushMouse() {
+        guard let c = mouseChar else { carry = (0, 0, 0); return }
+        while carry != (0, 0, 0) {
+            let x = max(-127, min(127, carry.dx)), y = max(-127, min(127, carry.dy))
+            let w = max(-127, min(127, carry.wheel))
+            carry.dx -= x; carry.dy -= y; carry.wheel -= w
+            let bytes = [x, y, w].map { UInt8(bitPattern: Int8($0)) }
+            guard manager?.updateValue(Data([buttons] + bytes), for: c, onSubscribedCentrals: nil) == true else {
+                carry.dx += x; carry.dy += y; carry.wheel += w
+                return
+            }
+        }
+    }
+
+    private func enqueue(_ data: Data, _ c: CBMutableCharacteristic) {
+        guard !subscribers.isEmpty else { return }
+        pending.append((data, c))
+        if pending.count == 1 { drain() }
+    }
+
+    private func drain() {
+        while let (data, c) = pending.first {
+            guard manager?.updateValue(data, for: c, onSubscribedCentrals: nil) == true else { return }
+            pending.removeFirst()
+        }
+        flushMouse()
+    }
+
+    // MARK: Dựng GATT
+
+    private func setUp(_ m: CBPeripheralManager) {
+        guard isOn, keyboardChar == nil else { return }
+        added = 0
+        let enc: CBAttributePermissions = .readEncryptionRequired
+        func report(_ id: UInt8) -> CBMutableCharacteristic {
+            let c = CBMutableCharacteristic(type: Self.uuid("2A4D"), properties: [.read, .notify], value: nil, permissions: enc)
+            c.descriptors = [CBMutableDescriptor(type: Self.uuid("2908"), value: Data([id, 0x01]))] // input report
+            return c
+        }
+        let kb = report(HIDKeys.keyboardID), mouse = report(HIDKeys.mouseID)
+        let hid = CBMutableService(type: Self.uuid("1812"), primary: true)
+        hid.characteristics = [
+            CBMutableCharacteristic(type: Self.uuid("2A4A"), properties: .read, value: nil, permissions: enc), // HID Information
+            CBMutableCharacteristic(type: Self.uuid("2A4B"), properties: .read, value: nil, permissions: enc), // Report Map
+            CBMutableCharacteristic(type: Self.uuid("2A4C"), properties: .writeWithoutResponse, value: nil,
+                                    permissions: .writeEncryptionRequired), // HID Control Point
+            kb, mouse,
+        ]
+        let info = CBMutableService(type: Self.uuid("180A"), primary: true)
+        info.characteristics = [CBMutableCharacteristic(type: Self.uuid("2A50"), properties: .read, value: nil, permissions: .readable)] // PnP ID
+        keyboardChar = kb
+        mouseChar = mouse
+        m.add(info)
+        m.add(hid)
+    }
+
+    private static func value(for uuid: CBUUID) -> Data? {
+        switch uuid {
+        case Self.uuid("2A4A"): return Data([0x11, 0x01, 0x00, 0x02]) // HID 1.11, không quốc gia, normally connectable
+        case Self.uuid("2A4B"): return HIDKeys.reportMap
+        case Self.uuid("2A50"): return Data([0x02, 0x09, 0x12, 0x01, 0x00, 0x01, 0x00]) // USB vendor 0x1209 (pid.codes)
+        default: return nil
+        }
+    }
+
+    // MARK: CBPeripheralManagerDelegate
+
+    func peripheralManagerDidUpdateState(_ m: CBPeripheralManager) {
+        switch m.state {
+        case .poweredOn: status = "Bluetooth: đang bật"; setUp(m)
+        case .unauthorized: status = "Bluetooth: chưa cho phép (Cài đặt › RemoteKeys)"
+        case .poweredOff: status = "Bluetooth: đang tắt"
+        default: status = "Bluetooth: không dùng được"
+        }
+    }
+
+    func peripheralManager(_ m: CBPeripheralManager, didAdd service: CBService, error: Error?) {
+        // Dịch vụ Device Information có thể bị iOS từ chối (hệ thống tự có); chỉ HID là bắt buộc.
+        if let error, service.uuid == Self.uuid("1812") { status = "Bluetooth lỗi: \(error.localizedDescription)"; return }
+        added += 1
+        guard added == 2 else { return }
+        m.startAdvertising([CBAdvertisementDataLocalNameKey: "RemoteKeys",
+                            CBAdvertisementDataServiceUUIDsKey: [CBUUID(string: "1812")]])
+        status = "Chờ ghép đôi: Cài đặt › Bluetooth › RemoteKeys"
+    }
+
+    func peripheralManager(_ m: CBPeripheralManager, didReceiveRead r: CBATTRequest) {
+        let data: Data
+        switch r.characteristic.uuid {
+        case Self.uuid("2A4D"): data = r.characteristic === keyboardChar ? Data(count: 8) : Data([buttons, 0, 0, 0])
+        default:
+            guard let v = Self.value(for: r.characteristic.uuid) else { m.respond(to: r, withResult: .attributeNotFound); return }
+            data = v
+        }
+        guard r.offset <= data.count else { m.respond(to: r, withResult: .invalidOffset); return }
+        r.value = data.subdata(in: r.offset..<data.count)
+        m.respond(to: r, withResult: .success)
+    }
+
+    func peripheralManager(_ m: CBPeripheralManager, didReceiveWrite requests: [CBATTRequest]) {
+        // HID Control Point (suspend/exit suspend): không cần làm gì.
+        if let first = requests.first { m.respond(to: first, withResult: .success) }
+    }
+
+    func peripheralManager(_ m: CBPeripheralManager, central: CBCentral, didSubscribeTo c: CBCharacteristic) {
+        subscribers.insert(central.identifier)
+        status = "Bluetooth: đã kết nối"
+        if let c = c as? CBMutableCharacteristic {
+            m.updateValue(c === keyboardChar ? Data(count: 8) : Data(count: 4), for: c, onSubscribedCentrals: [central])
+        }
+    }
+
+    func peripheralManager(_ m: CBPeripheralManager, central: CBCentral, didUnsubscribeFrom c: CBCharacteristic) {
+        subscribers.remove(central.identifier)
+        if subscribers.isEmpty { pending.removeAll(); status = "Chờ ghép đôi: Cài đặt › Bluetooth › RemoteKeys" }
+    }
+
+    func peripheralManagerIsReady(toUpdateSubscribers m: CBPeripheralManager) { drain() }
+}

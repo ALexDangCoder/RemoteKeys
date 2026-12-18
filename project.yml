@@ -8,7 +8,7 @@ settings:
     DEVELOPMENT_TEAM: 599L37744U
     CODE_SIGN_STYLE: Automatic
     MARKETING_VERSION: "1.0"
-    CURRENT_PROJECT_VERSION: "4"
+    CURRENT_PROJECT_VERSION: "5"
     TARGETED_DEVICE_FAMILY: "1"
     BUNDLE_PREFIX: com.alexdang.remotekeys
 targets:
@@ -31,6 +31,7 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        NSBluetoothAlwaysUsageDescription: "Dùng Bluetooth để máy này làm bàn phím và chuột cho máy khác."
         NSLocalNetworkUsageDescription: Tìm và kết nối với iPhone còn lại trong cùng mạng Wi-Fi để gửi/nhận phím gõ.
         NSBonjourServices: [_remotekeys._tcp]
   RemoteKeysKeyboard:

@@ -22,6 +22,8 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Dùng Bluetooth để máy này làm bàn phím và chuột cho máy khác.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_remotekeys._tcp</string>
