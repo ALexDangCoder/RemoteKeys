@@ -13,6 +13,8 @@ struct TypingView: UIViewRepresentable {
     let bluetooth: Bool
     /// Bật: gửi Enter xong thì xóa ô gõ bên này (chữ đã gửi sang máy kia giữ nguyên).
     let clearOnEnter: Bool
+    /// Bàn phím đang hiện. Ẩn đi thì trackpad chiếm thêm chỗ; chạm vào ô gõ là hiện lại.
+    @Binding var keyboardShown: Bool
 
     func makeCoordinator() -> Coordinator { Coordinator(onDelta: onDelta) }
 
@@ -30,7 +32,8 @@ struct TypingView: UIViewRepresentable {
         // Ô trống mà bấm xóa thì UITextView không báo thay đổi: tự gửi 1 lần xóa.
         v.onEmptyBackspace = { [weak c] in c?.emit(Delta(del: 1, ins: "")) }
         c.useKeyboard65(landscape)
-        DispatchQueue.main.async { v.becomeFirstResponder() }
+        c.onFocus = { [$keyboardShown] in $keyboardShown.wrappedValue = $0 }
+        syncKeyboard(v)
         return v
     }
 
@@ -46,6 +49,16 @@ struct TypingView: UIViewRepresentable {
             c.landscape = landscape
             c.useKeyboard65(landscape)
         }
+        syncKeyboard(v)
+    }
+
+    private func syncKeyboard(_ v: BackspaceTextView) {
+        let shown = $keyboardShown
+        DispatchQueue.main.async { // đọc giá trị lúc chạy, không dùng giá trị cũ đã chụp
+            let want = shown.wrappedValue
+            guard v.window != nil, want != v.isFirstResponder else { return }
+            _ = want ? v.becomeFirstResponder() : v.resignFirstResponder()
+        }
     }
 
     final class Coordinator: NSObject, UITextViewDelegate {
@@ -57,6 +70,10 @@ struct TypingView: UIViewRepresentable {
         var landscape = false
         private(set) var bluetooth = false
         var clearOnEnter = false
+        var onFocus: ((Bool) -> Void)?
+
+        func textViewDidBeginEditing(_ tv: UITextView) { onFocus?(true) }
+        func textViewDidEndEditing(_ tv: UITextView) { onFocus?(false) }
         private var telex = Telex()
         private lazy var keyboard65: Keyboard65View = {
             let k = Keyboard65View()

@@ -42,6 +42,12 @@ final class BluetoothHID: NSObject, CBPeripheralManagerDelegate, CBCentralManage
         else { central = CBCentralManager(delegate: self, queue: nil) }
     }
 
+    /// Bỏ kết nối hiện tại và tìm lại máy nhận (máy kia mở màn Nhận Bluetooth).
+    func restart() {
+        stop()
+        start()
+    }
+
     func stop() {
         isOn = false
         central?.stopScan()

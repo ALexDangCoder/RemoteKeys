@@ -23,6 +23,9 @@ struct ContentView: View {
     @State private var clearToken = 0
     @State private var showHelp = false
     @State private var showReceive = false
+    @State private var showSettings = false
+    @State private var keyboardShown = !UserDefaults.standard.bool(forKey: "bluetooth")
+    @AppStorage("scrollStrip") private var scrollStrip = true
 
     var body: some View {
         NavigationStack {
@@ -30,23 +33,30 @@ struct ContentView: View {
                 StatusPill(text: bluetooth ? hid.status : sender.status,
                            connected: bluetooth ? hid.isConnected : sender.isConnected)
                 if bluetooth {
-                    TrackpadView(hid: hid)
-                        .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 16))
-                        .overlay(alignment: .top) {
-                            Text("Kéo 1 ngón: di chuột · Chạm nửa trái/phải: click trái/phải\n2 ngón kéo: cuộn dọc, ngang · Chạm giữ rồi kéo: kéo thả")
-                                .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                                .padding(8).allowsHitTesting(false)
-                        }
+                    HStack(spacing: 8) {
+                        TrackpadView(hid: hid)
+                            .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 16))
+                        if scrollStrip { ScrollStrip(hid: hid) }
+                    }
                 }
                 HStack(alignment: .top, spacing: 8) {
                     // Đọc hid.isOn lúc gửi: closure này giữ nguyên suốt đời TypingView.
                     TypingView(onDelta: { [sender, hid] d in hid.isOn ? hid.send(d) : sender.send(d) },
                                clearToken: clearToken, landscape: verticalSize == .compact, bluetooth: bluetooth,
-                               clearOnEnter: clearOnEnter)
+                               clearOnEnter: clearOnEnter, keyboardShown: $keyboardShown)
                         .padding(.horizontal, 8)
                         .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 12))
                     // Ô gõ thấp (Bluetooth) thì 2 nút nằm ngang cho vừa.
                     (bluetooth ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 8))) {
+                        if bluetooth {
+                            // Ẩn bàn phím để trackpad to hơn.
+                            Button { keyboardShown.toggle() } label: {
+                                Image(systemName: keyboardShown ? "keyboard.chevron.compact.down" : "keyboard")
+                                    .frame(width: 28, height: 28)
+                            }
+                            .buttonStyle(.bordered)
+                            .accessibilityLabel(keyboardShown ? "Ẩn bàn phím" : "Hiện bàn phím")
+                        }
                         Toggle(isOn: $clearOnEnter) {
                             Image(systemName: "return").frame(width: 28, height: 28)
                         }
@@ -60,9 +70,9 @@ struct ContentView: View {
                         .accessibilityLabel("Xóa ô gõ")
                     }
                 }
-                .frame(maxHeight: bluetooth ? 64 : .infinity)
+                .frame(maxHeight: bluetooth ? 48 : .infinity)
             }
-            .padding(.horizontal)
+            .padding(.horizontal, bluetooth ? 10 : 16)
             .padding(.bottom, 8)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -78,12 +88,7 @@ struct ContentView: View {
                     Menu {
                         Button("Hướng dẫn", systemImage: "questionmark.circle") { showHelp = true }
                         Button("Nhận Bluetooth (máy này nhận chuột, phím)", systemImage: "dot.radiowaves.left.and.right") { showReceive = true }
-                        Picker("Giao diện", systemImage: "circle.lefthalf.filled", selection: $appearance) {
-                            Text("Theo hệ thống").tag(0)
-                            Text("Sáng").tag(1)
-                            Text("Tối").tag(2)
-                        }
-                        .pickerStyle(.menu)
+                        Button("Cài đặt", systemImage: "gearshape") { showSettings = true }
                     } label: {
                         Image(systemName: "ellipsis.circle")
                     }
@@ -92,6 +97,7 @@ struct ContentView: View {
             }
             .sheet(isPresented: $showHelp) { HelpView() }
             .sheet(isPresented: $showReceive) { ReceiveView() }
+            .sheet(isPresented: $showSettings) { SettingsView(hid: hid) }
             // Setter rỗng: hai nút tự gọi accept, tránh SwiftUI gọi accept(false) trước nút.
             .alert("Cho phép máy này nhận phím gõ?",
                    isPresented: Binding(get: { sender.pending != nil }, set: { _ in })) {
@@ -104,7 +110,67 @@ struct ContentView: View {
         .preferredColorScheme([nil, .light, .dark][appearance])
         // Chỉ quảng bá khi app đang mở, để máy nhận không thấy chính nó trong danh sách.
         .onChange(of: phase, initial: true) { _, _ in applyMode() }
-        .onChange(of: bluetooth) { _, _ in applyMode() }
+        .onChange(of: bluetooth) { _, bt in
+            keyboardShown = !bt // Bluetooth: ẩn bàn phím sẵn cho trackpad rộng
+            applyMode()
+        }
+    }
+}
+
+struct SettingsView: View {
+    let hid: BluetoothHID
+    @AppStorage("mouseSpeed") private var mouseSpeed = 1.5
+    @AppStorage("scrollStrip") private var scrollStrip = true
+    @AppStorage("clearOnEnter") private var clearOnEnter = false
+    @AppStorage("appearance") private var appearance = 0
+    @AppStorage("bluetooth") private var bluetooth = false
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Chuột") {
+                    VStack(alignment: .leading) {
+                        LabeledContent("Độ nhạy", value: mouseSpeed.formatted(.number.precision(.fractionLength(1))))
+                        Slider(value: $mouseSpeed, in: 0.5...4, step: 0.1) {
+                            Text("Độ nhạy")
+                        } minimumValueLabel: {
+                            Image(systemName: "tortoise")
+                        } maximumValueLabel: {
+                            Image(systemName: "hare")
+                        }
+                    }
+                    Toggle("Thanh cuộn cạnh trackpad", isOn: $scrollStrip)
+                }
+                Section("Bàn phím") {
+                    Toggle("Enter xong thì xóa ô gõ", isOn: $clearOnEnter)
+                }
+                Section("Giao diện") {
+                    Picker("Giao diện", selection: $appearance) {
+                        Text("Hệ thống").tag(0)
+                        Text("Sáng").tag(1)
+                        Text("Tối").tag(2)
+                    }
+                    .pickerStyle(.segmented)
+                }
+                Section {
+                    Toggle("Chế độ Bluetooth", isOn: $bluetooth)
+                    if bluetooth {
+                        StatusPill(text: hid.status, connected: hid.isConnected)
+                        Button("Kết nối máy mới", systemImage: "plus.circle") { hid.restart() }
+                        Button("Ngắt kết nối", systemImage: "xmark.circle", role: .destructive) { bluetooth = false }
+                    }
+                } header: {
+                    Text("Bluetooth")
+                } footer: {
+                    Text("Kết nối máy mới: trên máy kia mở RemoteKeys › ⋯ › Nhận Bluetooth. Quên hẳn: vào Cài đặt › Bluetooth của máy kia, chọn Quên thiết bị này.")
+                }
+            }
+            .navigationTitle("Cài đặt")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("Xong") { dismiss() } }
+        }
+        .preferredColorScheme([nil, .light, .dark][appearance])
     }
 }
 
@@ -162,6 +228,7 @@ struct HelpView: View {
                     Text("2. Máy kia: mở RemoteKeys, menu ⋯ › Nhận Bluetooth. Máy gõ tự nối sang, máy kia bấm Ghép đôi. Ghép xong thì đóng màn đó được.")
                     Text("3. Máy kia là iPhone/iPad: bật Cài đặt › Trợ năng › Cảm ứng › AssistiveTouch để hiện con trỏ.")
                     Text("4. Gõ tiếng Việt: trên máy kia vào Cài đặt › Cài đặt chung › Bàn phím › Bàn phím phần cứng › Tiếng Việt › Telex. Máy gõ gửi phím thô.")
+                    Text("Trackpad: kéo 1 ngón di chuột; chạm nửa trái/phải để click trái/phải; 2 ngón kéo để cuộn dọc, ngang; chạm giữ rồi kéo để kéo thả. Thanh dọc bên phải để cuộn nhanh (bật/tắt trong Cài đặt).")
                     Text("5. Không ghép được: xóa thiết bị kia trong Cài đặt › Bluetooth của cả hai máy rồi làm lại. Để app mở trên máy gõ.")
                 }
                 Section("Lưu ý") {

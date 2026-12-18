@@ -44,8 +44,8 @@ struct TrackpadView: UIViewRepresentable {
         let leftLabel = label("Chuột trái"), rightLabel = label("Chuột phải")
         NSLayoutConstraint.activate([
             divider.centerXAnchor.constraint(equalTo: v.centerXAnchor),
-            divider.topAnchor.constraint(equalTo: v.topAnchor, constant: 60), // chừa chỗ dòng hướng dẫn
-            divider.bottomAnchor.constraint(equalTo: v.bottomAnchor),
+            divider.topAnchor.constraint(equalTo: v.topAnchor, constant: 12),
+            divider.bottomAnchor.constraint(equalTo: v.bottomAnchor, constant: -12),
             divider.widthAnchor.constraint(equalToConstant: 2),
             leftLabel.trailingAnchor.constraint(equalTo: divider.leadingAnchor, constant: -16),
             leftLabel.bottomAnchor.constraint(equalTo: v.bottomAnchor, constant: -12),
@@ -73,8 +73,11 @@ struct TrackpadView: UIViewRepresentable {
     func updateUIView(_ v: UIView, context: Context) {}
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
-        /// Hệ số tốc độ con trỏ: chỉnh nếu thấy chậm/nhanh trên máy thật.
-        static let speed: CGFloat = 1.5
+        /// Độ nhạy con trỏ, chỉnh trong Cài đặt (mặc định 1,5).
+        static var speed: CGFloat {
+            let v = UserDefaults.standard.double(forKey: "mouseSpeed")
+            return v > 0 ? v : 1.5
+        }
         let hid: BluetoothHID
         private var rest = CGPoint.zero // phần lẻ chưa gửi
         private var wheelRest = CGPoint.zero
@@ -153,5 +156,48 @@ struct TrackpadView: UIViewRepresentable {
 
         // Kéo 1 ngón chạy song song với chạm giữ để kéo thả được.
         func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith o: UIGestureRecognizer) -> Bool { true }
+    }
+}
+
+/// Thanh cuộn dọc cạnh trackpad: kéo lên/xuống để cuộn, mỗi nấc rung rất nhẹ.
+struct ScrollStrip: View {
+    let hid: BluetoothHID
+    @State private var last: CGFloat?
+    @State private var rest: CGFloat = 0
+    @State private var active = false
+    private let tick = UISelectionFeedbackGenerator()
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 16)
+            .fill(active ? Color.accentColor.opacity(0.18) : Color(.secondarySystemBackground))
+            .overlay {
+                VStack {
+                    Image(systemName: "chevron.up")
+                    Spacer()
+                    Image(systemName: "line.3.horizontal")
+                    Spacer()
+                    Image(systemName: "chevron.down")
+                }
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.vertical, 14)
+            }
+            .frame(width: 52)
+            .contentShape(.rect)
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { g in
+                    active = true
+                    defer { last = g.location.y }
+                    guard let last else { return }
+                    // Kéo xuống = nội dung đi xuống (cuộn lên), giống trackpad 2 ngón.
+                    rest += (g.location.y - last) / 8
+                    let w = Int(rest)
+                    guard w != 0 else { return }
+                    rest -= CGFloat(w)
+                    hid.move(dx: 0, dy: 0, wheel: w)
+                    tick.selectionChanged()
+                }
+                .onEnded { _ in last = nil; rest = 0; active = false })
+            .accessibilityLabel("Thanh cuộn")
     }
 }
