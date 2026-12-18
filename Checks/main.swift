@@ -91,6 +91,6 @@ assert(HIDKeys.usage(for: "!")! == (0x1E, true))
 assert(HIDKeys.usage(for: "?")! == (0x38, true))
 assert(HIDKeys.usage(for: "\n")! == (0x28, false))
 assert(HIDKeys.usage(for: "â") == nil)
-assert(HIDKeys.reportMap.count == 101)
+assert(HIDKeys.reportMap.count == 116)
 
 print("OK")

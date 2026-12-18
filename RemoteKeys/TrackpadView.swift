@@ -1,9 +1,9 @@
 import SwiftUI
 import UIKit
 
-/// Trackpad: 1 ngón kéo = di chuột, chạm = click, 2 ngón chạm = click phải,
-/// 2 ngón kéo = cuộn, chạm giữ rồi kéo = kéo thả.
-/// Dưới cùng có 2 nút trái/phải như trackpad laptop: giữ nút trái và kéo ngón khác để kéo thả.
+/// Trackpad chia đôi: chạm nửa trái = click trái, nửa phải = click phải.
+/// Kéo 1 ngón ở đâu cũng di chuột; 2 ngón chạm = click phải; 2 ngón kéo = cuộn dọc/ngang;
+/// chạm giữ rồi kéo = kéo thả bằng nút của nửa đó.
 struct TrackpadView: UIViewRepresentable {
     let hid: BluetoothHID
 
@@ -12,23 +12,36 @@ struct TrackpadView: UIViewRepresentable {
     func makeUIView(context: Context) -> UIView {
         let v = UIView()
         let c = context.coordinator
-        let buttons = UIStackView(arrangedSubviews: [c.mouseButton("Trái", 1), c.mouseButton("Phải", 2)])
-        buttons.distribution = .fillEqually
-        buttons.spacing = 1
-        buttons.backgroundColor = .separator
-        buttons.translatesAutoresizingMaskIntoConstraints = false
-        v.addSubview(buttons)
+        let divider = UIView()
+        divider.backgroundColor = .separator
+        divider.isUserInteractionEnabled = false
+        divider.translatesAutoresizingMaskIntoConstraints = false
+        v.addSubview(divider)
+        func label(_ text: String) -> UILabel {
+            let l = UILabel()
+            l.text = text
+            l.font = .preferredFont(forTextStyle: .footnote)
+            l.textColor = .tertiaryLabel
+            l.translatesAutoresizingMaskIntoConstraints = false
+            v.addSubview(l)
+            return l
+        }
+        let leftLabel = label("Chuột trái"), rightLabel = label("Chuột phải")
         NSLayoutConstraint.activate([
-            buttons.leadingAnchor.constraint(equalTo: v.leadingAnchor),
-            buttons.trailingAnchor.constraint(equalTo: v.trailingAnchor),
-            buttons.bottomAnchor.constraint(equalTo: v.bottomAnchor),
-            buttons.heightAnchor.constraint(equalToConstant: 64),
+            divider.centerXAnchor.constraint(equalTo: v.centerXAnchor),
+            divider.topAnchor.constraint(equalTo: v.topAnchor),
+            divider.bottomAnchor.constraint(equalTo: v.bottomAnchor),
+            divider.widthAnchor.constraint(equalToConstant: 2),
+            leftLabel.trailingAnchor.constraint(equalTo: divider.leadingAnchor, constant: -16),
+            leftLabel.bottomAnchor.constraint(equalTo: v.bottomAnchor, constant: -12),
+            rightLabel.leadingAnchor.constraint(equalTo: divider.trailingAnchor, constant: 16),
+            rightLabel.bottomAnchor.constraint(equalTo: v.bottomAnchor, constant: -12),
         ])
         let move = UIPanGestureRecognizer(target: c, action: #selector(Coordinator.move(_:)))
         move.maximumNumberOfTouches = 1
         let scroll = UIPanGestureRecognizer(target: c, action: #selector(Coordinator.scroll(_:)))
         scroll.minimumNumberOfTouches = 2
-        let click = UITapGestureRecognizer(target: c, action: #selector(Coordinator.click))
+        let click = UITapGestureRecognizer(target: c, action: #selector(Coordinator.click(_:)))
         let right = UITapGestureRecognizer(target: c, action: #selector(Coordinator.rightClick))
         right.numberOfTouchesRequired = 2
         let hold = UILongPressGestureRecognizer(target: c, action: #selector(Coordinator.hold(_:)))
@@ -49,7 +62,7 @@ struct TrackpadView: UIViewRepresentable {
         static let speed: CGFloat = 1.5
         let hid: BluetoothHID
         private var rest = CGPoint.zero // phần lẻ chưa gửi
-        private var wheelRest: CGFloat = 0
+        private var wheelRest = CGPoint.zero
 
         init(hid: BluetoothHID) { self.hid = hid }
 
@@ -63,47 +76,38 @@ struct TrackpadView: UIViewRepresentable {
             if dx != 0 || dy != 0 { hid.move(dx: dx, dy: dy) }
         }
 
+        /// Cuộn kiểu tự nhiên: kéo xuống/sang phải thì nội dung đi theo ngón tay.
         @objc func scroll(_ g: UIPanGestureRecognizer) {
-            wheelRest += g.translation(in: g.view).y / 12
+            let t = g.translation(in: g.view)
             g.setTranslation(.zero, in: g.view)
-            let w = Int(wheelRest)
-            wheelRest -= CGFloat(w)
-            if w != 0 { hid.move(dx: 0, dy: 0, wheel: w) }
+            wheelRest.y += t.y / 12
+            wheelRest.x -= t.x / 12
+            let w = Int(wheelRest.y), p = Int(wheelRest.x)
+            wheelRest.y -= CGFloat(w); wheelRest.x -= CGFloat(p)
+            if w != 0 || p != 0 { hid.move(dx: 0, dy: 0, wheel: w, pan: p) }
         }
 
-        @objc func click() { hid.click(1) }
+        /// 1 = trái, 2 = phải, theo nửa trackpad ngón tay chạm.
+        private func side(_ g: UIGestureRecognizer) -> UInt8 {
+            guard let v = g.view else { return 1 }
+            return g.location(in: v).x < v.bounds.midX ? 1 : 2
+        }
+
+        @objc func click(_ g: UITapGestureRecognizer) { hid.click(side(g)) }
         @objc func rightClick() { hid.click(2) }
+
+        private var held: UInt8 = 0
 
         @objc func hold(_ g: UILongPressGestureRecognizer) {
             switch g.state {
-            case .began: hid.setButton(1, true); UIImpactFeedbackGenerator(style: .light).impactOccurred()
-            case .ended, .cancelled, .failed: hid.setButton(1, false)
+            case .began:
+                held = side(g)
+                hid.setButton(held, true)
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            case .ended, .cancelled, .failed: hid.setButton(held, false)
             default: break
             }
         }
-
-        /// Nút chuột thật: chạm xuống là nhấn, nhấc lên là nhả.
-        func mouseButton(_ title: String, _ button: UInt8) -> UIButton {
-            let b = UIButton(configuration: .plain(), primaryAction: nil)
-            b.configuration?.title = title
-            b.configuration?.baseForegroundColor = .secondaryLabel
-            b.backgroundColor = .tertiarySystemFill
-            b.tag = Int(button)
-            b.accessibilityLabel = "Chuột \(title.lowercased())"
-            b.addTarget(self, action: #selector(buttonDown(_:)), for: .touchDown)
-            b.addTarget(self, action: #selector(buttonUp(_:)), for: [.touchUpInside, .touchUpOutside, .touchCancel])
-            return b
-        }
-
-        @objc private func buttonDown(_ b: UIButton) {
-            hid.setButton(UInt8(b.tag), true)
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        }
-
-        @objc private func buttonUp(_ b: UIButton) { hid.setButton(UInt8(b.tag), false) }
-
-        // Chạm trên 2 nút chuột thuộc về nút, không tính là chạm/kéo trackpad.
-        func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive t: UITouch) -> Bool { !(t.view is UIButton) }
 
         // Kéo 1 ngón chạy song song với chạm giữ để kéo thả được.
         func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith o: UIGestureRecognizer) -> Bool { true }

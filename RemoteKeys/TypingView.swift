@@ -11,6 +11,8 @@ struct TypingView: UIViewRepresentable {
     let landscape: Bool
     /// Chế độ Bluetooth gửi mã phím thô: chỉ bàn phím ASCII, tắt Telex trong app (máy kia tự bỏ dấu).
     let bluetooth: Bool
+    /// Bật: gửi Enter xong thì xóa ô gõ bên này (chữ đã gửi sang máy kia giữ nguyên).
+    let clearOnEnter: Bool
 
     func makeCoordinator() -> Coordinator { Coordinator(onDelta: onDelta) }
 
@@ -23,6 +25,7 @@ struct TypingView: UIViewRepresentable {
         c.textView = v
         c.landscape = landscape
         c.setBluetooth(bluetooth)
+        c.clearOnEnter = clearOnEnter
         // Ô trống mà bấm xóa thì UITextView không báo thay đổi: tự gửi 1 lần xóa.
         v.onEmptyBackspace = { [weak c] in c?.emit(Delta(del: 1, ins: "")) }
         c.useKeyboard65(landscape)
@@ -37,6 +40,7 @@ struct TypingView: UIViewRepresentable {
             c.resetBuffer()
         }
         if c.bluetooth != bluetooth { c.setBluetooth(bluetooth) }
+        c.clearOnEnter = clearOnEnter
         if c.landscape != landscape {
             c.landscape = landscape
             c.useKeyboard65(landscape)
@@ -51,6 +55,7 @@ struct TypingView: UIViewRepresentable {
         var clearToken = 0
         var landscape = false
         private(set) var bluetooth = false
+        var clearOnEnter = false
         private var telex = Telex()
         private lazy var keyboard65: Keyboard65View = {
             let k = Keyboard65View()
@@ -68,6 +73,7 @@ struct TypingView: UIViewRepresentable {
             let d = diff(old: sent, new: tv.text)
             sent = tv.text
             onDelta(d)
+            if clearOnEnter, d.ins.hasSuffix("\n") { resetBuffer() }
         }
 
         // MARK: Gửi
@@ -132,7 +138,10 @@ struct TypingView: UIViewRepresentable {
                     emit(Delta(del: 0, ins: String(ch)))
                 }
             case .space: telex.reset(); emit(Delta(del: 0, ins: " "))
-            case .enter: telex.reset(); emit(Delta(del: 0, ins: "\n"))
+            case .enter:
+                telex.reset()
+                emit(Delta(del: 0, ins: "\n"))
+                if clearOnEnter { resetBuffer() }
             case .tab: telex.reset(); emit(Delta(del: 0, ins: "\t"))
             case .backspace:
                 let old = telex.text

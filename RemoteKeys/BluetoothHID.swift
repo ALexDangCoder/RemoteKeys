@@ -27,7 +27,7 @@ final class BluetoothHID: NSObject, CBPeripheralManagerDelegate, CBCentralManage
     /// Report chưa gửi được vì hàng đợi CoreBluetooth đầy; gửi tiếp khi iOS báo sẵn sàng.
     @ObservationIgnored private var pending: [(Data, CBMutableCharacteristic)] = []
     /// Chuyển động chuột dồn lại khi đang nghẽn, để con trỏ không trễ dần.
-    @ObservationIgnored private var carry = (dx: 0, dy: 0, wheel: 0)
+    @ObservationIgnored private var carry = (dx: 0, dy: 0, wheel: 0, pan: 0)
     @ObservationIgnored private var buttons: UInt8 = 0
 
     private static func uuid(_ short: String) -> CBUUID {
@@ -74,35 +74,33 @@ final class BluetoothHID: NSObject, CBPeripheralManagerDelegate, CBCentralManage
 
     // MARK: Gửi chuột
 
-    func move(dx: Int, dy: Int, wheel: Int = 0) {
-        carry.dx += dx; carry.dy += dy; carry.wheel += wheel
+    /// `wheel` dương = cuộn lên, `pan` dương = cuộn sang phải.
+    func move(dx: Int, dy: Int, wheel: Int = 0, pan: Int = 0) {
+        carry.dx += dx; carry.dy += dy; carry.wheel += wheel; carry.pan += pan
         if pending.isEmpty { flushMouse() }
     }
 
     func click(_ button: UInt8) {
         guard let c = mouseChar else { return }
-        enqueue(Data([button, 0, 0, 0]), c)
-        enqueue(Data([buttons, 0, 0, 0]), c)
+        enqueue(Data([button, 0, 0, 0, 0]), c)
+        enqueue(Data([buttons, 0, 0, 0, 0]), c)
     }
 
     /// Nhấn/nhả một nút chuột (1 trái, 2 phải); giữ nút trái rồi di chuột là kéo thả.
     func setButton(_ button: UInt8, _ down: Bool) {
         guard let c = mouseChar else { return }
         buttons = down ? buttons | button : buttons & ~button
-        enqueue(Data([buttons, 0, 0, 0]), c)
+        enqueue(Data([buttons, 0, 0, 0, 0]), c)
     }
 
     private func flushMouse() {
-        guard let c = mouseChar else { carry = (0, 0, 0); return }
-        while carry != (0, 0, 0) {
-            let x = max(-127, min(127, carry.dx)), y = max(-127, min(127, carry.dy))
-            let w = max(-127, min(127, carry.wheel))
-            carry.dx -= x; carry.dy -= y; carry.wheel -= w
-            let bytes = [x, y, w].map { UInt8(bitPattern: Int8($0)) }
-            guard manager?.updateValue(Data([buttons] + bytes), for: c, onSubscribedCentrals: nil) == true else {
-                carry.dx += x; carry.dy += y; carry.wheel += w
-                return
-            }
+        guard let c = mouseChar else { carry = (0, 0, 0, 0); return }
+        let clamp = { (v: Int) in max(-127, min(127, v)) }
+        while carry != (0, 0, 0, 0) {
+            let step = (clamp(carry.dx), clamp(carry.dy), clamp(carry.wheel), clamp(carry.pan))
+            let bytes = [step.0, step.1, step.2, step.3].map { UInt8(bitPattern: Int8($0)) }
+            guard manager?.updateValue(Data([buttons] + bytes), for: c, onSubscribedCentrals: nil) == true else { return }
+            carry.dx -= step.0; carry.dy -= step.1; carry.wheel -= step.2; carry.pan -= step.3
         }
     }
 
@@ -188,7 +186,7 @@ final class BluetoothHID: NSObject, CBPeripheralManagerDelegate, CBCentralManage
     func peripheralManager(_ m: CBPeripheralManager, didReceiveRead r: CBATTRequest) {
         let data: Data
         switch r.characteristic.uuid {
-        case Self.uuid("2A4D"): data = r.characteristic === keyboardChar ? Data(count: 8) : Data([buttons, 0, 0, 0])
+        case Self.uuid("2A4D"): data = r.characteristic === keyboardChar ? Data(count: 8) : Data([buttons, 0, 0, 0, 0])
         default:
             guard let v = Self.value(for: r.characteristic.uuid) else { m.respond(to: r, withResult: .attributeNotFound); return }
             data = v
@@ -207,7 +205,7 @@ final class BluetoothHID: NSObject, CBPeripheralManagerDelegate, CBCentralManage
         subscribers.insert(central.identifier)
         status = "Bluetooth: đã kết nối"
         if let c = c as? CBMutableCharacteristic {
-            m.updateValue(c === keyboardChar ? Data(count: 8) : Data(count: 4), for: c, onSubscribedCentrals: [central])
+            m.updateValue(c === keyboardChar ? Data(count: 8) : Data(count: 5), for: c, onSubscribedCentrals: [central])
         }
     }
 

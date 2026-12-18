@@ -15,6 +15,7 @@ struct ContentView: View {
     let hid: BluetoothHID
     /// Bluetooth: máy này thành bàn phím + chuột thật của máy kia. Wi-Fi: gửi qua bàn phím RemoteKeys.
     @AppStorage("bluetooth") private var bluetooth = false
+    @AppStorage("clearOnEnter") private var clearOnEnter = false
     @Environment(\.scenePhase) private var phase
     @Environment(\.verticalSizeClass) private var verticalSize
     @State private var clearToken = 0
@@ -24,22 +25,26 @@ struct ContentView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 8) {
+                // Thanh trên đã chật nút, nên trạng thái kết nối nằm ở đây.
+                Text(bluetooth ? hid.status : sender.status)
+                    .font(.footnote.weight(.medium)).foregroundStyle(.secondary)
+                    .lineLimit(2).multilineTextAlignment(.center)
                 if bluetooth {
                     TrackpadView(hid: hid)
                         .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 16))
                         .overlay(alignment: .top) {
-                            Text("Kéo 1 ngón: di chuột · Chạm: click · 2 ngón chạm: click phải\n2 ngón kéo: cuộn · Chạm giữ rồi kéo: kéo thả")
+                            Text("Kéo 1 ngón: di chuột · Chạm nửa trái/phải: click trái/phải\n2 ngón kéo: cuộn dọc, ngang · Chạm giữ rồi kéo: kéo thả")
                                 .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
                                 .padding(8).allowsHitTesting(false)
                         }
                 }
                 // Đọc hid.isOn lúc gửi: closure này giữ nguyên suốt đời TypingView.
                 TypingView(onDelta: { [sender, hid] d in hid.isOn ? hid.send(d) : sender.send(d) },
-                           clearToken: clearToken, landscape: verticalSize == .compact, bluetooth: bluetooth)
+                           clearToken: clearToken, landscape: verticalSize == .compact, bluetooth: bluetooth,
+                           clearOnEnter: clearOnEnter)
                     .frame(maxHeight: bluetooth ? 56 : .infinity)
             }
                 .padding(.horizontal)
-                .navigationTitle(bluetooth ? hid.status : sender.status)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
@@ -50,6 +55,11 @@ struct ContentView: View {
                     }
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("Xóa ô") { clearToken += 1 }
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Toggle(isOn: $clearOnEnter) { Image(systemName: "return") }
+                            .toggleStyle(.button)
+                            .accessibilityLabel("Enter xóa ô gõ")
                     }
                     ToolbarItem(placement: .topBarTrailing) {
                         Button { bluetooth.toggle() } label: {
@@ -99,6 +109,7 @@ struct HelpView: View {
                     Text("3. Bấm Cho phép khi máy nhận kết nối, rồi gõ.")
                     Text("4. Cụm Home ↑ End / ← ↓ → trên bàn phím di chuyển con trỏ ở máy nhận. Giữ để lặp.")
                     Text("5. Xoay ngang để dùng bàn phím 65% (Telex, nút VI/EN). Nút 65% / nút bàn phím để đổi qua lại.")
+                    Text("6. Nút ↵ trên thanh trên (sáng màu là đang bật): bấm Enter xong thì ô gõ tự xóa chữ cũ.")
                 }
                 Section("Chế độ Bluetooth (chuột + bàn phím, dùng được với AnyDesk)") {
                     Text("1. Máy gõ: bấm biểu tượng Wi-Fi góc trên để chuyển sang Bluetooth, cho phép quyền Bluetooth.")
