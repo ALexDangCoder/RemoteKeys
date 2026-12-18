@@ -10,6 +10,8 @@ final class KeyboardViewController: UIInputViewController {
 
     private let status = UILabel()
     private let list = UIStackView()
+    private let scroll = UIScrollView()
+    private var height: NSLayoutConstraint?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -38,7 +40,6 @@ final class KeyboardViewController: UIInputViewController {
         list.axis = .vertical
         list.spacing = 4
         list.alignment = .leading
-        let scroll = UIScrollView()
         scroll.addSubview(list)
 
         let root = UIStackView(arrangedSubviews: [top, scroll])
@@ -50,6 +51,7 @@ final class KeyboardViewController: UIInputViewController {
 
         let height = view.heightAnchor.constraint(equalToConstant: 200)
         height.priority = .defaultHigh
+        self.height = height
         NSLayoutConstraint.activate([
             height,
             root.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
@@ -64,6 +66,14 @@ final class KeyboardViewController: UIInputViewController {
         ])
     }
 
+    /// Đã nối: thu thành dải mỏng (chỉ trạng thái, đổi bàn phím, xóa) để gần như không che màn hình.
+    /// iOS bắt bàn phím phải hiện mới chèn được chữ, nên không ẩn hẳn được.
+    private func compact(_ on: Bool) {
+        scroll.isHidden = on
+        status.numberOfLines = on ? 1 : 2
+        height?.constant = on ? 44 : 200
+    }
+
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         startBrowsing()
@@ -73,6 +83,7 @@ final class KeyboardViewController: UIInputViewController {
         super.viewWillDisappear(animated)
         browser?.cancel(); browser = nil
         conn?.cancel(); conn = nil
+        compact(false)
     }
 
     private func startBrowsing() {
@@ -116,10 +127,11 @@ final class KeyboardViewController: UIInputViewController {
             guard let self, let c, c === conn else { return }
             switch s {
             case .ready:
-                status.text = "Đã nối \(name). Bấm Cho phép trên máy gõ nếu được hỏi."
+                status.text = "Đang nhận từ \(name)"
                 UserDefaults.standard.set(name, forKey: lastSenderKey)
+                compact(true)
             case .waiting(let e): status.text = "Đang chờ \(name): \(e)"
-            case .failed(let e): status.text = "Lỗi kết nối: \(e)"; conn = nil
+            case .failed(let e): status.text = "Lỗi kết nối: \(e)"; conn = nil; compact(false)
             default: break
             }
         }
@@ -138,6 +150,7 @@ final class KeyboardViewController: UIInputViewController {
                 status.text = "Máy gõ đã ngắt. Chạm tên máy để nối lại."
                 conn = nil
                 c.cancel()
+                compact(false)
             } else {
                 receive(c)
             }
