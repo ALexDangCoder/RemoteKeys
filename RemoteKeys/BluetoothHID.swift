@@ -85,10 +85,10 @@ final class BluetoothHID: NSObject, CBPeripheralManagerDelegate, CBCentralManage
         enqueue(Data([buttons, 0, 0, 0]), c)
     }
 
-    /// Giữ/nhả nút trái để kéo thả.
-    func hold(_ down: Bool) {
+    /// Nhấn/nhả một nút chuột (1 trái, 2 phải); giữ nút trái rồi di chuột là kéo thả.
+    func setButton(_ button: UInt8, _ down: Bool) {
         guard let c = mouseChar else { return }
-        buttons = down ? 1 : 0
+        buttons = down ? buttons | button : buttons & ~button
         enqueue(Data([buttons, 0, 0, 0]), c)
     }
 
