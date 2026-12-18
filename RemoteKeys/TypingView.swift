@@ -20,6 +20,7 @@ struct TypingView: UIViewRepresentable {
         let v = BackspaceTextView()
         v.font = .preferredFont(forTextStyle: .title2)
         v.adjustsFontForContentSizeCategory = true
+        v.backgroundColor = .clear
         let c = context.coordinator
         v.delegate = c
         c.textView = v
@@ -69,6 +70,7 @@ struct TypingView: UIViewRepresentable {
         // MARK: Bàn phím iOS
 
         func textViewDidChange(_ tv: UITextView) {
+            (tv as? BackspaceTextView)?.refreshPlaceholder()
             guard tv.markedTextRange == nil else { return } // đang soạn (IME), chờ chốt
             let d = diff(old: sent, new: tv.text)
             sent = tv.text
@@ -102,6 +104,7 @@ struct TypingView: UIViewRepresentable {
 
         func setBluetooth(_ on: Bool) {
             bluetooth = on
+            textView?.placeholder.text = on ? "Gõ ở đây" : "Gõ ở đây, chữ hiện bên máy nhận"
             keyboard65.vietnamese = !on
             textView?.keyboardType = on ? .asciiCapable : .default
             textView?.autocorrectionType = on ? .no : .default
@@ -217,6 +220,28 @@ struct TypingView: UIViewRepresentable {
 
 final class BackspaceTextView: UITextView {
     var onEmptyBackspace: (() -> Void)?
+    let placeholder = UILabel()
+
+    override var text: String! { didSet { refreshPlaceholder() } }
+
+    func refreshPlaceholder() {
+        if placeholder.superview == nil {
+            placeholder.textColor = .placeholderText
+            placeholder.numberOfLines = 0
+            placeholder.isUserInteractionEnabled = false
+            addSubview(placeholder)
+        }
+        placeholder.font = font
+        placeholder.isHidden = !text.isEmpty
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        refreshPlaceholder()
+        let x = textContainerInset.left + textContainer.lineFragmentPadding
+        placeholder.frame = CGRect(x: x, y: textContainerInset.top, width: bounds.width - 2 * x,
+                                   height: placeholder.sizeThatFits(bounds.size).height)
+    }
 
     override func deleteBackward() {
         if text.isEmpty { onEmptyBackspace?() }

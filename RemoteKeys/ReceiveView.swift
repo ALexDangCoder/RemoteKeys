@@ -14,7 +14,7 @@ struct ReceiveView: View {
                     .symbolEffect(.variableColor.iterative, isActive: beacon.on)
                 Text(beacon.status).font(.headline).multilineTextAlignment(.center)
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("1. Trên máy gõ: mở RemoteKeys, bấm biểu tượng Wi-Fi để chuyển sang Bluetooth.")
+                    Text("1. Trên máy gõ: mở RemoteKeys, chọn Bluetooth ở thanh trên.")
                     Text("2. Giữ màn hình này mở. Máy gõ sẽ tự nối sang.")
                     Text("3. Khi máy này hỏi Yêu cầu ghép đôi Bluetooth, bấm Ghép đôi.")
                     Text("4. Ghép xong thì đóng màn này, chuột và bàn phím vẫn chạy trong mọi app.")

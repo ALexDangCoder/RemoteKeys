@@ -13,6 +13,7 @@ final class BluetoothHID: NSObject, CBPeripheralManagerDelegate, CBCentralManage
     static let beacon = CBUUID(string: "DB52ECAC-4EFC-4E9D-BF12-448CEAEC686D")
 
     private(set) var status = "Bluetooth: đang bật"
+    var isConnected: Bool { status == "Bluetooth: đã kết nối" }
     /// Đang ở chế độ Bluetooth. ContentView đọc cờ này lúc gửi để chọn đường đi.
     private(set) var isOn = false
 

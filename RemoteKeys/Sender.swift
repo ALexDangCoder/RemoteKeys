@@ -6,6 +6,7 @@ import UIKit
 // ponytail: TCP chưa mã hóa, người cùng Wi-Fi nghe được phím gõ. Nâng cấp: TLS-PSK trong NWParameters, khóa từ mã 6 số.
 @Observable final class Sender {
     var status = "Đang khởi động…"
+    var isConnected: Bool { status.hasPrefix("Đã nối") }
     /// Kết nối mới đang chờ người dùng bấm Cho phép / Từ chối.
     var pending: NWConnection?
 

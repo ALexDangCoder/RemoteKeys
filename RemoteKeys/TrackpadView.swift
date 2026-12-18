@@ -29,7 +29,7 @@ struct TrackpadView: UIViewRepresentable {
         let leftLabel = label("Chuột trái"), rightLabel = label("Chuột phải")
         NSLayoutConstraint.activate([
             divider.centerXAnchor.constraint(equalTo: v.centerXAnchor),
-            divider.topAnchor.constraint(equalTo: v.topAnchor),
+            divider.topAnchor.constraint(equalTo: v.topAnchor, constant: 60), // chừa chỗ dòng hướng dẫn
             divider.bottomAnchor.constraint(equalTo: v.bottomAnchor),
             divider.widthAnchor.constraint(equalToConstant: 2),
             leftLabel.trailingAnchor.constraint(equalTo: divider.leadingAnchor, constant: -16),

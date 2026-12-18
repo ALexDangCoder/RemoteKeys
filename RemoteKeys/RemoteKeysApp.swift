@@ -16,6 +16,8 @@ struct ContentView: View {
     /// Bluetooth: máy này thành bàn phím + chuột thật của máy kia. Wi-Fi: gửi qua bàn phím RemoteKeys.
     @AppStorage("bluetooth") private var bluetooth = false
     @AppStorage("clearOnEnter") private var clearOnEnter = false
+    /// 0 theo hệ thống, 1 sáng, 2 tối.
+    @AppStorage("appearance") private var appearance = 0
     @Environment(\.scenePhase) private var phase
     @Environment(\.verticalSizeClass) private var verticalSize
     @State private var clearToken = 0
@@ -24,11 +26,9 @@ struct ContentView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 8) {
-                // Thanh trên đã chật nút, nên trạng thái kết nối nằm ở đây.
-                Text(bluetooth ? hid.status : sender.status)
-                    .font(.footnote.weight(.medium)).foregroundStyle(.secondary)
-                    .lineLimit(2).multilineTextAlignment(.center)
+            VStack(spacing: 12) {
+                StatusPill(text: bluetooth ? hid.status : sender.status,
+                           connected: bluetooth ? hid.isConnected : sender.isConnected)
                 if bluetooth {
                     TrackpadView(hid: hid)
                         .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 16))
@@ -38,50 +38,96 @@ struct ContentView: View {
                                 .padding(8).allowsHitTesting(false)
                         }
                 }
-                // Đọc hid.isOn lúc gửi: closure này giữ nguyên suốt đời TypingView.
-                TypingView(onDelta: { [sender, hid] d in hid.isOn ? hid.send(d) : sender.send(d) },
-                           clearToken: clearToken, landscape: verticalSize == .compact, bluetooth: bluetooth,
-                           clearOnEnter: clearOnEnter)
-                    .frame(maxHeight: bluetooth ? 56 : .infinity)
+                HStack(alignment: .top, spacing: 8) {
+                    // Đọc hid.isOn lúc gửi: closure này giữ nguyên suốt đời TypingView.
+                    TypingView(onDelta: { [sender, hid] d in hid.isOn ? hid.send(d) : sender.send(d) },
+                               clearToken: clearToken, landscape: verticalSize == .compact, bluetooth: bluetooth,
+                               clearOnEnter: clearOnEnter)
+                        .padding(.horizontal, 8)
+                        .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 12))
+                    // Ô gõ thấp (Bluetooth) thì 2 nút nằm ngang cho vừa.
+                    (bluetooth ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 8))) {
+                        Toggle(isOn: $clearOnEnter) {
+                            Image(systemName: "return").frame(width: 28, height: 28)
+                        }
+                        .toggleStyle(.button)
+                        .accessibilityLabel("Enter xóa ô gõ")
+                        .accessibilityHint(clearOnEnter ? "Đang bật" : "Đang tắt")
+                        Button { clearToken += 1 } label: {
+                            Image(systemName: "eraser").frame(width: 28, height: 28)
+                        }
+                        .buttonStyle(.bordered)
+                        .accessibilityLabel("Xóa ô gõ")
+                    }
+                }
+                .frame(maxHeight: bluetooth ? 64 : .infinity)
             }
-                .padding(.horizontal)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Menu("Thêm") {
-                            Button("Hướng dẫn", systemImage: "questionmark.circle") { showHelp = true }
-                            Button("Nhận Bluetooth (máy này nhận chuột, phím)", systemImage: "dot.radiowaves.left.and.right") { showReceive = true }
-                        }
+            .padding(.horizontal)
+            .padding(.bottom, 8)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Picker("Chế độ", selection: $bluetooth) {
+                        Text("Wi-Fi").tag(false)
+                        Text("Bluetooth").tag(true)
                     }
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("Xóa ô") { clearToken += 1 }
-                    }
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Toggle(isOn: $clearOnEnter) { Image(systemName: "return") }
-                            .toggleStyle(.button)
-                            .accessibilityLabel("Enter xóa ô gõ")
-                    }
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button { bluetooth.toggle() } label: {
-                            Image(systemName: bluetooth ? "dot.radiowaves.left.and.right" : "wifi")
-                        }
-                        .accessibilityLabel(bluetooth ? "Đang dùng Bluetooth, chuyển sang Wi-Fi" : "Đang dùng Wi-Fi, chuyển sang Bluetooth")
-                    }
+                    .pickerStyle(.segmented)
+                    .frame(width: 220)
                 }
-                .sheet(isPresented: $showHelp) { HelpView() }
-                .sheet(isPresented: $showReceive) { ReceiveView() }
-                // Setter rỗng: hai nút tự gọi accept, tránh SwiftUI gọi accept(false) trước nút.
-                .alert("Cho phép máy này nhận phím gõ?",
-                       isPresented: Binding(get: { sender.pending != nil }, set: { _ in })) {
-                    Button("Cho phép") { sender.accept(true) }
-                    Button("Từ chối", role: .cancel) { sender.accept(false) }
-                } message: {
-                    Text(sender.pendingName)
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button("Hướng dẫn", systemImage: "questionmark.circle") { showHelp = true }
+                        Button("Nhận Bluetooth (máy này nhận chuột, phím)", systemImage: "dot.radiowaves.left.and.right") { showReceive = true }
+                        Picker("Giao diện", systemImage: "circle.lefthalf.filled", selection: $appearance) {
+                            Text("Theo hệ thống").tag(0)
+                            Text("Sáng").tag(1)
+                            Text("Tối").tag(2)
+                        }
+                        .pickerStyle(.menu)
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                    .accessibilityLabel("Thêm")
                 }
+            }
+            .sheet(isPresented: $showHelp) { HelpView() }
+            .sheet(isPresented: $showReceive) { ReceiveView() }
+            // Setter rỗng: hai nút tự gọi accept, tránh SwiftUI gọi accept(false) trước nút.
+            .alert("Cho phép máy này nhận phím gõ?",
+                   isPresented: Binding(get: { sender.pending != nil }, set: { _ in })) {
+                Button("Cho phép") { sender.accept(true) }
+                Button("Từ chối", role: .cancel) { sender.accept(false) }
+            } message: {
+                Text(sender.pendingName)
+            }
         }
+        .preferredColorScheme([nil, .light, .dark][appearance])
         // Chỉ quảng bá khi app đang mở, để máy nhận không thấy chính nó trong danh sách.
         .onChange(of: phase, initial: true) { _, _ in applyMode() }
         .onChange(of: bluetooth) { _, _ in applyMode() }
+    }
+}
+
+/// Trạng thái kết nối: chấm xanh khi đã nối, cam khi đang chờ, đỏ khi lỗi.
+struct StatusPill: View {
+    let text: String
+    let connected: Bool
+
+    private var color: Color {
+        if connected { return .green }
+        let bad = ["Lỗi", "lỗi", "tắt", "không dùng", "chưa cho phép"].contains { text.contains($0) }
+        return bad ? .red : .orange
+    }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Circle().fill(color).frame(width: 8, height: 8)
+            Text(text).lineLimit(2)
+        }
+        .font(.footnote.weight(.medium))
+        .padding(.horizontal, 12).padding(.vertical, 6)
+        .background(color.opacity(0.12), in: .capsule)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -109,11 +155,11 @@ struct HelpView: View {
                     Text("3. Bấm Cho phép khi máy nhận kết nối, rồi gõ.")
                     Text("4. Cụm Home ↑ End / ← ↓ → trên bàn phím di chuyển con trỏ ở máy nhận. Giữ để lặp.")
                     Text("5. Xoay ngang để dùng bàn phím 65% (Telex, nút VI/EN). Nút 65% / nút bàn phím để đổi qua lại.")
-                    Text("6. Nút ↵ trên thanh trên (sáng màu là đang bật): bấm Enter xong thì ô gõ tự xóa chữ cũ.")
+                    Text("6. Nút ↵ cạnh ô gõ (tô màu là đang bật): bấm Enter xong thì ô gõ tự xóa chữ cũ. Nút tẩy để xóa ô ngay.")
                 }
                 Section("Chế độ Bluetooth (chuột + bàn phím, dùng được với AnyDesk)") {
-                    Text("1. Máy gõ: bấm biểu tượng Wi-Fi góc trên để chuyển sang Bluetooth, cho phép quyền Bluetooth.")
-                    Text("2. Máy kia: mở RemoteKeys, menu Thêm › Nhận Bluetooth. Máy gõ tự nối sang, máy kia bấm Ghép đôi. Ghép xong thì đóng màn đó được.")
+                    Text("1. Máy gõ: chọn Bluetooth ở thanh trên, cho phép quyền Bluetooth.")
+                    Text("2. Máy kia: mở RemoteKeys, menu ⋯ › Nhận Bluetooth. Máy gõ tự nối sang, máy kia bấm Ghép đôi. Ghép xong thì đóng màn đó được.")
                     Text("3. Máy kia là iPhone/iPad: bật Cài đặt › Trợ năng › Cảm ứng › AssistiveTouch để hiện con trỏ.")
                     Text("4. Gõ tiếng Việt: trên máy kia vào Cài đặt › Cài đặt chung › Bàn phím › Bàn phím phần cứng › Tiếng Việt › Telex. Máy gõ gửi phím thô.")
                     Text("5. Không ghép được: xóa thiết bị kia trong Cài đặt › Bluetooth của cả hai máy rồi làm lại. Để app mở trên máy gõ.")
