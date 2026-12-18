@@ -12,6 +12,21 @@ struct TrackpadView: UIViewRepresentable {
     func makeUIView(context: Context) -> UIView {
         let v = UIView()
         let c = context.coordinator
+        // Lớp sáng cho từng nửa, hiện lên khi chạm/giữ nửa đó.
+        for (i, h) in c.highlights.enumerated() {
+            h.backgroundColor = .tintColor.withAlphaComponent(0.18)
+            h.alpha = 0
+            h.isUserInteractionEnabled = false
+            h.translatesAutoresizingMaskIntoConstraints = false
+            v.addSubview(h)
+            NSLayoutConstraint.activate([
+                h.topAnchor.constraint(equalTo: v.topAnchor),
+                h.bottomAnchor.constraint(equalTo: v.bottomAnchor),
+                h.widthAnchor.constraint(equalTo: v.widthAnchor, multiplier: 0.5),
+                i == 0 ? h.leadingAnchor.constraint(equalTo: v.leadingAnchor)
+                       : h.trailingAnchor.constraint(equalTo: v.trailingAnchor),
+            ])
+        }
         let divider = UIView()
         divider.backgroundColor = .separator
         divider.isUserInteractionEnabled = false
@@ -64,7 +79,24 @@ struct TrackpadView: UIViewRepresentable {
         private var rest = CGPoint.zero // phần lẻ chưa gửi
         private var wheelRest = CGPoint.zero
 
+        let highlights = [UIView(), UIView()]
+        private let haptic = UIImpactFeedbackGenerator(style: .light)
+
         init(hid: BluetoothHID) { self.hid = hid }
+
+        /// Rung nhẹ và sáng nửa trackpad của nút (1 trái, 2 phải). `stay` = giữ sáng tới khi nhả.
+        private func feedback(_ button: UInt8, stay: Bool = false) {
+            haptic.impactOccurred()
+            let h = highlights[Int(button) - 1]
+            h.layer.removeAllAnimations()
+            h.alpha = 1
+            if !stay { UIView.animate(withDuration: 0.25, delay: 0.05) { h.alpha = 0 } }
+        }
+
+        private func release(_ button: UInt8) {
+            let h = highlights[Int(button) - 1]
+            UIView.animate(withDuration: 0.2) { h.alpha = 0 }
+        }
 
         @objc func move(_ g: UIPanGestureRecognizer) {
             let t = g.translation(in: g.view), v = g.velocity(in: g.view)
@@ -93,8 +125,16 @@ struct TrackpadView: UIViewRepresentable {
             return g.location(in: v).x < v.bounds.midX ? 1 : 2
         }
 
-        @objc func click(_ g: UITapGestureRecognizer) { hid.click(side(g)) }
-        @objc func rightClick() { hid.click(2) }
+        @objc func click(_ g: UITapGestureRecognizer) {
+            let b = side(g)
+            hid.click(b)
+            feedback(b)
+        }
+
+        @objc func rightClick() {
+            hid.click(2)
+            feedback(2)
+        }
 
         private var held: UInt8 = 0
 
@@ -103,8 +143,10 @@ struct TrackpadView: UIViewRepresentable {
             case .began:
                 held = side(g)
                 hid.setButton(held, true)
-                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-            case .ended, .cancelled, .failed: hid.setButton(held, false)
+                feedback(held, stay: true)
+            case .ended, .cancelled, .failed:
+                hid.setButton(held, false)
+                release(held)
             default: break
             }
         }
