@@ -48,6 +48,9 @@ final class Keyboard65View: UIInputView, UIInputViewAudioFeedback {
     ]
 
     private static let arrowSymbols = ["left": "arrow.left", "right": "arrow.right", "up": "arrow.up", "down": "arrow.down"]
+    /// Biểu tượng thay chữ khi bật "Chỉ hiện biểu tượng".
+    private static let navIcons = ["home": "arrow.left.to.line", "end": "arrow.right.to.line",
+                                   "pgup": "chevron.up.2", "pgdn": "chevron.down.2"]
     private static let keyColor = UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 0.42, alpha: 1) : .white }
     private static let modColor = UIColor {
         $0.userInterfaceStyle == .dark ? UIColor(white: 0.26, alpha: 1) : UIColor(red: 0.68, green: 0.70, blue: 0.74, alpha: 1)
@@ -108,6 +111,7 @@ final class Keyboard65View: UIInputView, UIInputViewAudioFeedback {
     }
 
     private func refreshLabels() {
+        let iconOnly = UserDefaults.standard.bool(forKey: "iconOnly")
         for (spec, b) in keys.joined() {
             var title: String?
             var symbol: String?
@@ -115,17 +119,20 @@ final class Keyboard65View: UIInputView, UIInputViewAudioFeedback {
             switch spec.kind {
             case .char(let n, let s):
                 title = String(shown(n, s)); size = 20
-            case .space: title = vietnamese ? "Tiếng Việt · Telex" : "English"
-            case .enter: symbol = "return"; b.accessibilityLabel = "Enter"
-            case .tab: symbol = "arrow.right.to.line"; b.accessibilityLabel = "Tab"
-            case .backspace: symbol = "delete.left"; b.accessibilityLabel = "Xóa"
-            case .delete: symbol = "delete.right"; b.accessibilityLabel = "Xóa phía sau"
-            case .shift: symbol = shift ? "shift.fill" : "shift"; b.accessibilityLabel = "Shift"
-            case .caps: symbol = caps ? "capslock.fill" : "capslock"; b.accessibilityLabel = "Caps Lock"
+            case .space:
+                title = iconOnly ? nil : vietnamese ? tr("Tiếng Việt · Telex") : "English"
+                b.accessibilityLabel = vietnamese ? tr("Tiếng Việt · Telex") : "English"
+            case .enter: symbol = "return"; b.accessibilityLabel = tr("Enter")
+            case .tab: symbol = "arrow.right.to.line"; b.accessibilityLabel = tr("Tab")
+            case .backspace: symbol = "delete.left"; b.accessibilityLabel = tr("Xóa")
+            case .delete: symbol = "delete.right"; b.accessibilityLabel = tr("Xóa phía sau")
+            case .shift: symbol = shift ? "shift.fill" : "shift"; b.accessibilityLabel = tr("Shift")
+            case .caps: symbol = caps ? "capslock.fill" : "capslock"; b.accessibilityLabel = tr("Caps Lock")
             case .lang: title = vietnamese ? "VI" : "EN"; size = 15
-            case .mode: symbol = "keyboard.chevron.compact.down"; b.accessibilityLabel = "Bàn phím iOS"
+            case .mode: symbol = "keyboard.chevron.compact.down"; b.accessibilityLabel = tr("Bàn phím iOS")
             case .nav(let key, let label):
-                if let s = Self.arrowSymbols[key] { symbol = s } else { title = label; size = 12 }
+                if let s = Self.arrowSymbols[key] ?? (iconOnly ? Self.navIcons[key] : nil) { symbol = s }
+                else { title = label; size = 12 }
                 b.accessibilityLabel = label
             }
             b.configuration?.image = symbol.map { UIImage(systemName: $0) } ?? nil

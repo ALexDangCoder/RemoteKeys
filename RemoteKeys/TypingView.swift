@@ -121,7 +121,7 @@ struct TypingView: UIViewRepresentable {
 
         func setBluetooth(_ on: Bool) {
             bluetooth = on
-            textView?.placeholder.text = on ? "Gõ ở đây" : "Gõ ở đây, chữ hiện bên máy nhận"
+            textView?.placeholder.text = UserDefaults.standard.bool(forKey: "iconOnly") ? "" : tr(on ? "Gõ ở đây" : "Gõ ở đây, chữ hiện bên máy nhận")
             keyboard65.vietnamese = !on
             textView?.keyboardType = on ? .asciiCapable : .default
             textView?.autocorrectionType = on ? .no : .default
@@ -188,11 +188,12 @@ struct TypingView: UIViewRepresentable {
                 b.configuration?.titleLineBreakMode = .byClipping
                 b.configuration?.imagePadding = 4
                 b.configuration?.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4)
-                b.accessibilityLabel = label
+                b.accessibilityLabel = tr(label)
                 b.onFire = action
                 return b
             }
             let nav: (String) -> () -> Void = { k in { [weak self] in self?.press(k) } }
+            let iconOnly = UserDefaults.standard.bool(forKey: "iconOnly")
             func row(_ views: [UIView]) -> UIStackView {
                 let s = UIStackView(arrangedSubviews: views)
                 s.distribution = .fillEqually
@@ -200,8 +201,9 @@ struct TypingView: UIViewRepresentable {
                 return s
             }
             let cluster = UIStackView(arrangedSubviews: [
-                row([key(nil, "Home", "Đầu dòng", nav("home")), key("arrow.up", nil, "Lên", nav("up")),
-                     key(nil, "End", "Cuối dòng", nav("end"))]),
+                row([key(iconOnly ? "arrow.left.to.line" : nil, iconOnly ? nil : "Home", "Đầu dòng", nav("home")),
+                     key("arrow.up", nil, "Lên", nav("up")),
+                     key(iconOnly ? "arrow.right.to.line" : nil, iconOnly ? nil : "End", "Cuối dòng", nav("end"))]),
                 row([key("arrow.left", nil, "Trái", nav("left")), key("arrow.down", nil, "Xuống", nav("down")),
                      key("arrow.right", nil, "Phải", nav("right"))]),
             ])
@@ -209,7 +211,7 @@ struct TypingView: UIViewRepresentable {
             cluster.distribution = .fillEqually
             cluster.spacing = 6
 
-            let toggle = key("keyboard", "65%", "Bàn phím 65%", repeats: false) { [weak self] in self?.useKeyboard65(true) }
+            let toggle = key("keyboard", iconOnly ? nil : "65%", "Bàn phím 65%", repeats: false) { [weak self] in self?.useKeyboard65(true) }
             let left = UIStackView(arrangedSubviews: [toggle, UIView()])
             left.axis = .vertical
             left.distribution = .fillEqually

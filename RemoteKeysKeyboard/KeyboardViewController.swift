@@ -18,7 +18,7 @@ final class KeyboardViewController: UIInputViewController {
 
         let globe = UIButton(type: .system)
         globe.setImage(UIImage(systemName: "globe"), for: .normal)
-        globe.accessibilityLabel = "Bàn phím tiếp theo"
+        globe.accessibilityLabel = tr("Bàn phím tiếp theo")
         globe.addTarget(self, action: #selector(handleInputModeList(from:with:)), for: .allTouchEvents)
         globe.isHidden = !needsInputModeSwitchKey
 
@@ -26,7 +26,7 @@ final class KeyboardViewController: UIInputViewController {
             self?.textDocumentProxy.deleteBackward()
         })
         delete.setImage(UIImage(systemName: "delete.left"), for: .normal)
-        delete.accessibilityLabel = "Xóa"
+        delete.accessibilityLabel = tr("Xóa")
 
         status.font = .preferredFont(forTextStyle: .footnote)
         status.textColor = .secondaryLabel
@@ -88,15 +88,15 @@ final class KeyboardViewController: UIInputViewController {
 
     private func startBrowsing() {
         guard hasFullAccess else {
-            status.text = "Cần bật Cho phép truy cập đầy đủ: Cài đặt › Cài đặt chung › Bàn phím › RemoteKeys."
+            status.text = tr("Cần bật Cho phép truy cập đầy đủ: Cài đặt › Cài đặt chung › Bàn phím › RemoteKeys.")
             return
         }
         guard browser == nil else { return }
-        status.text = "Đang tìm máy gõ… (mở app RemoteKeys trên máy kia)"
+        status.text = tr("Đang tìm máy gõ… (mở app RemoteKeys trên máy kia)")
         let b = NWBrowser(for: .bonjour(type: serviceType, domain: nil), using: .tcp)
         b.browseResultsChangedHandler = { [weak self] results, _ in self?.show(Array(results)) }
         b.stateUpdateHandler = { [weak self] s in
-            if case .failed(let e) = s { self?.status.text = "Lỗi tìm máy: \(e)" }
+            if case .failed(let e) = s { self?.status.text = tr("Lỗi tìm máy: \(e)") }
         }
         b.start(queue: .main)
         browser = b
@@ -114,7 +114,7 @@ final class KeyboardViewController: UIInputViewController {
             list.addArrangedSubview(btn)
             if conn == nil, name == last { connect(r.endpoint, name: name) }
         }
-        if results.isEmpty, conn == nil { status.text = "Chưa thấy máy gõ nào. Hai máy cùng Wi-Fi chưa?" }
+        if results.isEmpty, conn == nil { status.text = tr("Chưa thấy máy gõ nào. Hai máy cùng Wi-Fi chưa?") }
     }
 
     private func connect(_ endpoint: NWEndpoint, name: String) {
@@ -122,16 +122,16 @@ final class KeyboardViewController: UIInputViewController {
         buffer.removeAll()
         let c = NWConnection(to: endpoint, using: .tcp)
         conn = c
-        status.text = "Đang nối \(name)…"
+        status.text = tr("Đang nối \(name)…")
         c.stateUpdateHandler = { [weak self, weak c] s in
             guard let self, let c, c === conn else { return }
             switch s {
             case .ready:
-                status.text = "Đang nhận từ \(name)"
+                status.text = tr("Đang nhận từ \(name)")
                 UserDefaults.standard.set(name, forKey: lastSenderKey)
                 compact(true)
-            case .waiting(let e): status.text = "Đang chờ \(name): \(e)"
-            case .failed(let e): status.text = "Lỗi kết nối: \(e)"; conn = nil; compact(false)
+            case .waiting(let e): status.text = tr("Đang chờ \(name): \(e)")
+            case .failed(let e): status.text = tr("Lỗi kết nối: \(e)"); conn = nil; compact(false)
             default: break
             }
         }
@@ -147,7 +147,7 @@ final class KeyboardViewController: UIInputViewController {
                 takeDeltas(from: &buffer).forEach(apply)
             }
             if done || err != nil {
-                status.text = "Máy gõ đã ngắt. Chạm tên máy để nối lại."
+                status.text = tr("Máy gõ đã ngắt. Chạm tên máy để nối lại.")
                 conn = nil
                 c.cancel()
                 compact(false)

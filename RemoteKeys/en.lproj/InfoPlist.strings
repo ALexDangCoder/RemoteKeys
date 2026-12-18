@@ -1,0 +1,2 @@
+"NSLocalNetworkUsageDescription" = "Finds and connects to the other iPhone on the same Wi-Fi to send and receive keystrokes.";
+"NSBluetoothAlwaysUsageDescription" = "Uses Bluetooth so this phone can act as a keyboard and mouse for another device.";

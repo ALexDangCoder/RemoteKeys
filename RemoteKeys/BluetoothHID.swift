@@ -238,7 +238,7 @@ final class BluetoothHID: NSObject, CBPeripheralManagerDelegate, CBCentralManage
         guard isOn, target == nil else { return }
         c.stopScan()
         target = p
-        status = "Đang nối \(p.name ?? "máy nhận")..."
+        status = "Đang nối \(p.name ?? "iPhone")..."
         c.connect(p)
     }
 

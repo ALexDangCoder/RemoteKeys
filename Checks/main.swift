@@ -93,4 +93,12 @@ assert(HIDKeys.usage(for: "\n")! == (0x28, false))
 assert(HIDKeys.usage(for: "â") == nil)
 assert(HIDKeys.reportMap.count == 116)
 
+// Dịch: khớp nguyên câu và câu có giá trị chèn
+assert(L10n.translate("Cài đặt", english: true) == "Settings")
+assert(L10n.translate("Cài đặt", english: false) == "Cài đặt")
+assert(L10n.translate("Đã nối iPhone của Tùng", english: true) == "Connected to iPhone của Tùng")
+assert(L10n.translate("Đang chờ Máy A: timeout", english: true) == "Waiting for Máy A: timeout")
+assert(L10n.translate("Đã nối, chờ ghép đôi ở máy nhận", english: true) == "Connected, waiting for pairing on receiver")
+assert(L10n.translate("chưa có trong bảng", english: true) == "chưa có trong bảng")
+
 print("OK")

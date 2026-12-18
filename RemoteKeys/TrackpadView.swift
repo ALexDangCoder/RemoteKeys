@@ -34,7 +34,8 @@ struct TrackpadView: UIViewRepresentable {
         v.addSubview(divider)
         func label(_ text: String) -> UILabel {
             let l = UILabel()
-            l.text = text
+            l.text = tr(text)
+            l.isHidden = UserDefaults.standard.bool(forKey: "iconOnly")
             l.font = .preferredFont(forTextStyle: .footnote)
             l.textColor = .tertiaryLabel
             l.translatesAutoresizingMaskIntoConstraints = false
@@ -198,6 +199,6 @@ struct ScrollStrip: View {
                     tick.selectionChanged()
                 }
                 .onEnded { _ in last = nil; rest = 0; active = false })
-            .accessibilityLabel("Thanh cuộn")
+            .accessibilityLabel(tr("Thanh cuộn"))
     }
 }
