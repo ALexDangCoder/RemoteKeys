@@ -2,17 +2,24 @@ import CoreBluetooth
 import Observation
 
 /// Biến máy này thành bàn phím + chuột Bluetooth thật (HID over GATT).
-/// Máy kia ghép đôi trong Cài đặt › Bluetooth, không cần cài app.
+/// iPhone/iPad không liệt kê máy này trong Cài đặt › Bluetooth, nên máy kia mở app ở chế độ Nhận
+/// (phát `beacon`), máy này quét thấy thì tự kết nối sang; máy kia thấy dịch vụ HID và hỏi ghép đôi.
 /// - iOS chặn UUID 16-bit của SIG (0x1812...) khi thêm dịch vụ, nhưng nhận dạng 128-bit đầy đủ.
 /// - Report bắt buộc mã hóa: máy kia truy cập là iOS tự hiện hộp ghép đôi.
 /// - Máy kia đăng ký nhận xong thì gửi ngay một report rỗng, không thì có máy đứng chờ.
 @Observable
-final class BluetoothHID: NSObject, CBPeripheralManagerDelegate {
+final class BluetoothHID: NSObject, CBPeripheralManagerDelegate, CBCentralManagerDelegate {
+    /// Dịch vụ riêng máy nhận phát ra để máy gõ tìm thấy.
+    static let beacon = CBUUID(string: "DB52ECAC-4EFC-4E9D-BF12-448CEAEC686D")
+
     private(set) var status = "Bluetooth: đang bật"
     /// Đang ở chế độ Bluetooth. ContentView đọc cờ này lúc gửi để chọn đường đi.
     private(set) var isOn = false
 
     @ObservationIgnored private var manager: CBPeripheralManager?
+    @ObservationIgnored private var central: CBCentralManager?
+    /// Máy nhận đang nối; phải giữ tham chiếu, không thì iOS ngắt kết nối.
+    @ObservationIgnored private var target: CBPeripheral?
     @ObservationIgnored private var keyboardChar: CBMutableCharacteristic?
     @ObservationIgnored private var mouseChar: CBMutableCharacteristic?
     @ObservationIgnored private var added = 0
@@ -29,12 +36,16 @@ final class BluetoothHID: NSObject, CBPeripheralManagerDelegate {
 
     func start() {
         isOn = true
-        if let m = manager { if m.state == .poweredOn { setUp(m) } }
-        else { manager = CBPeripheralManager(delegate: self, queue: nil) }
+        // Đăng ký sự kiện kết nối phải xong trước khi thêm dịch vụ HID, nên dựng central trước.
+        if let c = central { centralManagerDidUpdateState(c) }
+        else { central = CBCentralManager(delegate: self, queue: nil) }
     }
 
     func stop() {
         isOn = false
+        central?.stopScan()
+        if let t = target { central?.cancelPeripheralConnection(t) }
+        target = nil
         manager?.stopAdvertising()
         manager?.removeAllServices()
         keyboardChar = nil
@@ -149,11 +160,16 @@ final class BluetoothHID: NSObject, CBPeripheralManagerDelegate {
     // MARK: CBPeripheralManagerDelegate
 
     func peripheralManagerDidUpdateState(_ m: CBPeripheralManager) {
-        switch m.state {
-        case .poweredOn: status = "Bluetooth: đang bật"; setUp(m)
-        case .unauthorized: status = "Bluetooth: chưa cho phép (Cài đặt › RemoteKeys)"
-        case .poweredOff: status = "Bluetooth: đang tắt"
-        default: status = "Bluetooth: không dùng được"
+        status = Self.describe(m.state)
+        if m.state == .poweredOn { setUp(m) }
+    }
+
+    private static func describe(_ state: CBManagerState) -> String {
+        switch state {
+        case .poweredOn: "Bluetooth: đang bật"
+        case .unauthorized: "Bluetooth: chưa cho phép (Cài đặt › RemoteKeys)"
+        case .poweredOff: "Bluetooth: đang tắt"
+        default: "Bluetooth: không dùng được"
         }
     }
 
@@ -164,8 +180,10 @@ final class BluetoothHID: NSObject, CBPeripheralManagerDelegate {
         guard added == 2 else { return }
         m.startAdvertising([CBAdvertisementDataLocalNameKey: "RemoteKeys",
                             CBAdvertisementDataServiceUUIDsKey: [CBUUID(string: "1812")]])
-        status = "Chờ ghép đôi: Cài đặt › Bluetooth › RemoteKeys"
+        status = Self.waiting
     }
+
+    private static let waiting = "Đang tìm máy nhận (mở app, chọn Nhận Bluetooth)"
 
     func peripheralManager(_ m: CBPeripheralManager, didReceiveRead r: CBATTRequest) {
         let data: Data
@@ -195,8 +213,41 @@ final class BluetoothHID: NSObject, CBPeripheralManagerDelegate {
 
     func peripheralManager(_ m: CBPeripheralManager, central: CBCentral, didUnsubscribeFrom c: CBCharacteristic) {
         subscribers.remove(central.identifier)
-        if subscribers.isEmpty { pending.removeAll(); status = "Chờ ghép đôi: Cài đặt › Bluetooth › RemoteKeys" }
+        if subscribers.isEmpty { pending.removeAll(); status = target == nil ? Self.waiting : "Đã nối, chờ ghép đôi ở máy nhận" }
     }
 
     func peripheralManagerIsReady(toUpdateSubscribers m: CBPeripheralManager) { drain() }
+
+    // MARK: CBCentralManagerDelegate: tìm và nối sang máy nhận
+
+    func centralManagerDidUpdateState(_ c: CBCentralManager) {
+        guard isOn else { return }
+        guard c.state == .poweredOn else { status = Self.describe(c.state); return }
+        c.registerForConnectionEvents(options: nil)
+        if let m = manager { if m.state == .poweredOn { setUp(m) } }
+        else { manager = CBPeripheralManager(delegate: self, queue: nil) }
+        if target == nil { c.scanForPeripherals(withServices: [Self.beacon]) }
+    }
+
+    func centralManager(_ c: CBCentralManager, didDiscover p: CBPeripheral, advertisementData: [String: Any], rssi: NSNumber) {
+        guard isOn, target == nil else { return }
+        c.stopScan()
+        target = p
+        status = "Đang nối \(p.name ?? "máy nhận")..."
+        c.connect(p)
+    }
+
+    func centralManager(_ c: CBCentralManager, didConnect p: CBPeripheral) {
+        if subscribers.isEmpty { status = "Đã nối, chờ ghép đôi ở máy nhận" }
+    }
+
+    func centralManager(_ c: CBCentralManager, didFailToConnect p: CBPeripheral, error: Error?) { reconnect(c) }
+    func centralManager(_ c: CBCentralManager, didDisconnectPeripheral p: CBPeripheral, error: Error?) { reconnect(c) }
+
+    private func reconnect(_ c: CBCentralManager) {
+        target = nil
+        guard isOn else { return }
+        if subscribers.isEmpty { status = Self.waiting }
+        c.scanForPeripherals(withServices: [Self.beacon])
+    }
 }

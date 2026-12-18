@@ -19,6 +19,7 @@ struct ContentView: View {
     @Environment(\.verticalSizeClass) private var verticalSize
     @State private var clearToken = 0
     @State private var showHelp = false
+    @State private var showReceive = false
 
     var body: some View {
         NavigationStack {
@@ -42,7 +43,10 @@ struct ContentView: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button("Hướng dẫn") { showHelp = true }
+                        Menu("Thêm") {
+                            Button("Hướng dẫn", systemImage: "questionmark.circle") { showHelp = true }
+                            Button("Nhận Bluetooth (máy này nhận chuột, phím)", systemImage: "dot.radiowaves.left.and.right") { showReceive = true }
+                        }
                     }
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("Xóa ô") { clearToken += 1 }
@@ -55,6 +59,7 @@ struct ContentView: View {
                     }
                 }
                 .sheet(isPresented: $showHelp) { HelpView() }
+                .sheet(isPresented: $showReceive) { ReceiveView() }
                 // Setter rỗng: hai nút tự gọi accept, tránh SwiftUI gọi accept(false) trước nút.
                 .alert("Cho phép máy này nhận phím gõ?",
                        isPresented: Binding(get: { sender.pending != nil }, set: { _ in })) {
@@ -97,10 +102,10 @@ struct HelpView: View {
                 }
                 Section("Chế độ Bluetooth (chuột + bàn phím, dùng được với AnyDesk)") {
                     Text("1. Máy gõ: bấm biểu tượng Wi-Fi góc trên để chuyển sang Bluetooth, cho phép quyền Bluetooth.")
-                    Text("2. Máy kia: Cài đặt › Bluetooth, chạm RemoteKeys, bấm Ghép đôi. Máy kia không cần cài app.")
+                    Text("2. Máy kia: mở RemoteKeys, menu Thêm › Nhận Bluetooth. Máy gõ tự nối sang, máy kia bấm Ghép đôi. Ghép xong thì đóng màn đó được.")
                     Text("3. Máy kia là iPhone/iPad: bật Cài đặt › Trợ năng › Cảm ứng › AssistiveTouch để hiện con trỏ.")
                     Text("4. Gõ tiếng Việt: trên máy kia vào Cài đặt › Cài đặt chung › Bàn phím › Bàn phím phần cứng › Tiếng Việt › Telex. Máy gõ gửi phím thô.")
-                    Text("5. Không ghép được: xóa RemoteKeys trong Bluetooth của máy kia rồi ghép lại. Để app mở trên máy gõ.")
+                    Text("5. Không ghép được: xóa thiết bị kia trong Cài đặt › Bluetooth của cả hai máy rồi làm lại. Để app mở trên máy gõ.")
                 }
                 Section("Lưu ý") {
                     Text("Dữ liệu gõ gửi qua Wi-Fi chưa mã hóa. Không gõ mật khẩu trên mạng công cộng.")
