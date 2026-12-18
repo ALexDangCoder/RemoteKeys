@@ -101,4 +101,10 @@ assert(L10n.translate("Đang chờ Máy A: timeout", english: true) == "Waiting 
 assert(L10n.translate("Đã nối, chờ ghép đôi ở máy nhận", english: true) == "Connected, waiting for pairing on receiver")
 assert(L10n.translate("chưa có trong bảng", english: true) == "chưa có trong bảng")
 
+// Telex cho Bluetooth
+assert(Telex.keystrokes(for: "việt") == "vieetj")
+assert(Telex.keystrokes(for: "Tiếng Việt có dấu.") == "Tieengs Vieetj cos daaus.")
+assert(Telex.keystrokes(for: "người đường") == "nguwowif dduwowngf")
+assert(Telex.keystrokes(for: "abc 123") == "abc 123")
+
 print("OK")

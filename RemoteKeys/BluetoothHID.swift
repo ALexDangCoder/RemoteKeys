@@ -66,8 +66,8 @@ final class BluetoothHID: NSObject, CBPeripheralManagerDelegate, CBCentralManage
     /// Áp Delta (cùng định dạng chế độ Wi-Fi) thành phím bấm.
     func send(_ d: Delta) {
         for _ in 0..<d.del { tap(HIDKeys.backspace) }
-        for c in d.ins {
-            // ponytail: chữ có dấu bị bỏ qua, gõ Telex thô và bật Telex cho bàn phím phần cứng ở máy kia
+        // Chữ có dấu (từ giọng nói) đổi thành phím Telex; máy kia cần bật Telex cho bàn phím phần cứng.
+        for c in Telex.keystrokes(for: d.ins) {
             if let (u, shift) = HIDKeys.usage(for: c) { tap(u, modifiers: shift ? HIDKeys.leftShift : 0) }
         }
         if let k = d.key, let u = HIDKeys.nav[k] { tap(u) }

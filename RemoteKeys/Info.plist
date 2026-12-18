@@ -30,6 +30,10 @@
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Tìm và kết nối với iPhone còn lại trong cùng mạng Wi-Fi để gửi/nhận phím gõ.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Nghe giọng nói khi bạn giữ nút mic để đổi thành chữ.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Đổi giọng nói thành chữ để gửi sang máy kia.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

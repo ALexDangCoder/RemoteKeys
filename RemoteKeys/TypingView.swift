@@ -3,6 +3,8 @@ import UIKit
 
 /// Ô gõ. Dọc: bàn phím iOS + cụm phím chữ T phía trên. Ngang: bàn phím 65% có Telex.
 /// Mỗi thay đổi gửi đi một Delta so với lần trước.
+struct Dictated { var token = 0, text = "" }
+
 struct TypingView: UIViewRepresentable {
     let onDelta: (Delta) -> Void
     /// Tăng giá trị này để xóa ô (chỉ xóa bên gửi, không xóa chữ đã gửi sang máy nhận).
@@ -13,6 +15,8 @@ struct TypingView: UIViewRepresentable {
     let bluetooth: Bool
     /// Bật: gửi Enter xong thì xóa ô gõ bên này (chữ đã gửi sang máy kia giữ nguyên).
     let clearOnEnter: Bool
+    /// Chữ từ giọng nói; đổi token thì chèn vào ô và gửi đi.
+    let dictated: Dictated
     /// Bàn phím đang hiện. Ẩn đi thì trackpad chiếm thêm chỗ; chạm vào ô gõ là hiện lại.
     @Binding var keyboardShown: Bool
 
@@ -29,6 +33,7 @@ struct TypingView: UIViewRepresentable {
         c.landscape = landscape
         c.setBluetooth(bluetooth)
         c.clearOnEnter = clearOnEnter
+        c.dictatedToken = dictated.token // view dựng lại (.id) không chèn lại chữ cũ
         // Ô trống mà bấm xóa thì UITextView không báo thay đổi: tự gửi 1 lần xóa.
         v.onEmptyBackspace = { [weak c] in c?.emit(Delta(del: 1, ins: "")) }
         c.useKeyboard65(landscape)
@@ -45,6 +50,10 @@ struct TypingView: UIViewRepresentable {
         }
         if c.bluetooth != bluetooth { c.setBluetooth(bluetooth) }
         c.clearOnEnter = clearOnEnter
+        if c.dictatedToken != dictated.token {
+            c.dictatedToken = dictated.token
+            c.insert(dictated.text)
+        }
         if c.landscape != landscape {
             c.landscape = landscape
             c.useKeyboard65(landscape)
@@ -67,6 +76,7 @@ struct TypingView: UIViewRepresentable {
         /// Chữ máy nhận đã có từ lần reset gần nhất, ngay trước con trỏ.
         var sent = ""
         var clearToken = 0
+        var dictatedToken = 0
         var landscape = false
         private(set) var bluetooth = false
         var clearOnEnter = false
@@ -103,6 +113,13 @@ struct TypingView: UIViewRepresentable {
             tv.text = String(tv.text.dropLast(d.del)) + d.ins
             sent = tv.text
             onDelta(d)
+        }
+
+        /// Chèn cả đoạn (giọng nói), cách chữ trước một dấu cách.
+        func insert(_ text: String) {
+            telex.reset()
+            let gap = sent.last.map { $0.isWhitespace ? "" : " " } ?? ""
+            emit(Delta(del: 0, ins: gap + text))
         }
 
         /// Con trỏ bên nhận sắp rời chỗ cũ: bắt đầu buffer mới để diff không xóa nhầm chữ ở vị trí mới.

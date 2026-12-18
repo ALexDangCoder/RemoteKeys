@@ -120,3 +120,35 @@ struct Telex {
         return sameCase(c, row[tone])
     }
 }
+
+extension Telex {
+    /// Đổi chữ có dấu thành phím Telex để gửi qua bàn phím Bluetooth ("việt" → "vieejt");
+    /// máy nhận bật Telex cho bàn phím phần cứng sẽ ghép lại. Dấu thanh gõ ở cuối từ.
+    // ponytail: "uơ" (thuở) thành "uow" bị Telex máy nhận đọc là "ươ"; hiếm, sửa khi có người gặp.
+    static func keystrokes(for s: String) -> String {
+        let marks: [Character: String] = ["ă": "aw", "â": "aa", "ê": "ee", "ô": "oo", "ơ": "ow", "ư": "uw", "đ": "dd"]
+        let toneKey: [String] = ["", "s", "f", "r", "x", "j"]
+        var out = "", tone = 0
+        func endWord() {
+            out += toneKey[tone]
+            tone = 0
+        }
+        for c in s {
+            let low = lower(c), upper = c != low
+            var base = low
+            if let row = rows.first(where: { $0.contains(low) }), let t = row.firstIndex(of: low) {
+                base = row[0]
+                if t != 0 { tone = t }
+            }
+            guard base.isLetter else {
+                endWord()
+                out.append(c)
+                continue
+            }
+            let keys = marks[base] ?? String(base)
+            out += upper ? keys.uppercased() : keys
+        }
+        endWord()
+        return out
+    }
+}

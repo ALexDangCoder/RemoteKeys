@@ -28,6 +28,9 @@ struct ContentView: View {
     @AppStorage("scrollStrip") private var scrollStrip = true
     @AppStorage("language") private var language = 0
     @AppStorage("iconOnly") private var iconOnly = false
+    @State private var dictation = Dictation()
+    @State private var dictated = Dictated()
+    @State private var micHeld = false
 
     var body: some View {
         NavigationStack {
@@ -45,11 +48,12 @@ struct ContentView: View {
                     // Đọc hid.isOn lúc gửi: closure này giữ nguyên suốt đời TypingView.
                     TypingView(onDelta: { [sender, hid] d in hid.isOn ? hid.send(d) : sender.send(d) },
                                clearToken: clearToken, landscape: verticalSize == .compact, bluetooth: bluetooth,
-                               clearOnEnter: clearOnEnter, keyboardShown: $keyboardShown)
+                               clearOnEnter: clearOnEnter, dictated: dictated, keyboardShown: $keyboardShown)
                         .padding(.horizontal, 8)
                         .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 12))
                     // Ô gõ thấp (Bluetooth) thì 2 nút nằm ngang cho vừa.
                     (bluetooth ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 8))) {
+                        micButton
                         if bluetooth {
                             // Ẩn bàn phím để trackpad to hơn.
                             Button { keyboardShown.toggle() } label: {
@@ -74,6 +78,7 @@ struct ContentView: View {
                 }
                 .frame(maxHeight: bluetooth ? 48 : .infinity)
             }
+            .overlay { if dictation.listening || dictation.error != nil { dictationBanner } }
             // Đổi ngôn ngữ / chỉ biểu tượng thì dựng lại phần UIKit (bàn phím, nhãn trackpad).
             .id("\(language)-\(iconOnly)")
             .padding(.horizontal, bluetooth ? 10 : 16)
@@ -119,6 +124,7 @@ struct ContentView: View {
         .preferredColorScheme([nil, .light, .dark][appearance])
         // Chỉ quảng bá khi app đang mở, để máy nhận không thấy chính nó trong danh sách.
         .onChange(of: phase, initial: true) { _, _ in applyMode() }
+        .onAppear { [$dictated] in dictation.onText = { $dictated.wrappedValue = Dictated(token: $dictated.wrappedValue.token + 1, text: $0) } }
         .onChange(of: bluetooth) { _, bt in
             keyboardShown = !bt // Bluetooth: ẩn bàn phím sẵn cho trackpad rộng
             applyMode()
@@ -228,6 +234,51 @@ struct StatusPill: View {
 }
 
 extension ContentView {
+    /// Giữ để nói, thả tay thì gửi chữ.
+    private var micButton: some View {
+        Image(systemName: dictation.listening ? "mic.fill" : "mic")
+            .font(.body.weight(.semibold))
+            .foregroundStyle(dictation.listening ? .white : Color.accentColor)
+            .frame(width: 28, height: 28)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(dictation.listening ? Color.red : Color.accentColor.opacity(0.15), in: .capsule)
+            .scaleEffect(dictation.listening ? 1.1 : 1)
+            .animation(.spring(duration: 0.2), value: dictation.listening)
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { _ in
+                    guard !micHeld else { return }
+                    micHeld = true
+                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    dictation.start()
+                }
+                .onEnded { _ in
+                    micHeld = false
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    dictation.stop()
+                })
+            .accessibilityLabel(tr("Giữ để nói"))
+            .accessibilityAddTraits(.isButton)
+    }
+
+    private var dictationBanner: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: dictation.error == nil ? "waveform" : "exclamationmark.triangle.fill")
+                .foregroundStyle(dictation.error == nil ? .red : .orange)
+                .symbolEffect(.variableColor.iterative, isActive: dictation.listening)
+            let text = dictation.error ?? (dictation.partial.isEmpty ? (iconOnly ? "" : tr("Đang nghe… thả tay để gửi")) : dictation.partial)
+            if !text.isEmpty {
+                Text(text).lineLimit(5).truncationMode(.head)
+            }
+        }
+        .font(.callout)
+        .padding(14)
+        .background(.regularMaterial, in: .rect(cornerRadius: 14))
+        .shadow(radius: 8, y: 2)
+        .padding(.horizontal, 24)
+        .allowsHitTesting(false)
+    }
+
     private func applyMode() {
         let active = phase == .active
         if active && !bluetooth { sender.start() } else { sender.stop() }
@@ -252,6 +303,7 @@ struct HelpView: View {
                     Text(tr("4. Cụm Home ↑ End / ← ↓ → trên bàn phím di chuyển con trỏ ở máy nhận. Giữ để lặp."))
                     Text(tr("5. Xoay ngang để dùng bàn phím 65% (Telex, nút VI/EN). Nút 65% / nút bàn phím để đổi qua lại."))
                     Text(tr("6. Nút ↵ cạnh ô gõ (tô màu là đang bật): bấm Enter xong thì ô gõ tự xóa chữ cũ. Nút tẩy để xóa ô ngay."))
+                    Text(tr("7. Giữ nút mic để nói, thả tay thì chữ gửi sang máy kia (tiếng Việt hoặc tiếng Anh theo ngôn ngữ app). Dùng được cả hai chế độ."))
                 }
                 Section(tr("Chế độ Bluetooth (chuột + bàn phím, dùng được với AnyDesk)")) {
                     Text(tr("1. Máy gõ: chọn Bluetooth ở thanh trên, cho phép quyền Bluetooth."))
