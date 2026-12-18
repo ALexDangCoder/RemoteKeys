@@ -64,6 +64,7 @@ enum L10n {
         "Đang tắt": "Off",
         "Xóa ô gõ": "Clear input",
         "Giữ để nói": "Hold to talk",
+        "Không dùng được micro": "Microphone is not available",
         "Đang nghe… thả tay để gửi": "Listening… release to send",
         "Cần cho phép Micro và Nhận dạng giọng nói trong Cài đặt": "Allow Microphone and Speech Recognition in Settings",
         "Nhận dạng giọng nói chưa sẵn sàng": "Speech recognition is not available",

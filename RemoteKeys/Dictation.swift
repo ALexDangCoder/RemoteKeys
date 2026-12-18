@@ -59,7 +59,14 @@ final class Dictation {
             delivered = false
 
             let input = engine.inputNode
-            input.installTap(onBus: 0, bufferSize: 1024, format: input.outputFormat(forBus: 0)) { buf, _ in
+            let format = input.outputFormat(forBus: 0)
+            // Không có micro (Simulator chưa được cấp mic, máy đang gọi…): installTap sẽ ném NSException.
+            guard format.channelCount > 0, format.sampleRate > 0 else {
+                self.request = nil
+                fail(tr("Không dùng được micro"))
+                return
+            }
+            input.installTap(onBus: 0, bufferSize: 1024, format: format) { buf, _ in
                 request.append(buf)
             }
             engine.prepare()
