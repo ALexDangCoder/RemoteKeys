@@ -11,8 +11,6 @@ func userFlag(_ key: String) -> Bool { UserDefaults.standard.object(forKey: key)
 struct TypingView: UIViewRepresentable {
     let onDelta: (Delta) -> Void
     let hid: BluetoothHID
-    /// Tăng giá trị này để xóa ô (chỉ xóa bên gửi, không xóa chữ đã gửi sang máy nhận).
-    let clearToken: Int
     /// Tăng giá trị này để xóa hết chữ trong ô, cả chữ đã gửi sang máy kia.
     let clearAllToken: Int
     /// Xoay ngang thì tự dùng bàn phím 65%.
@@ -58,10 +56,6 @@ struct TypingView: UIViewRepresentable {
 
     func updateUIView(_ v: BackspaceTextView, context: Context) {
         let c = context.coordinator
-        if c.clearToken != clearToken {
-            c.clearToken = clearToken
-            c.resetBuffer()
-        }
         if c.clearAllToken != clearAllToken {
             c.clearAllToken = clearAllToken
             c.clearAll()
@@ -93,7 +87,6 @@ struct TypingView: UIViewRepresentable {
         weak var textView: BackspaceTextView?
         /// Chữ máy nhận đã có từ lần reset gần nhất, ngay trước con trỏ.
         var sent = ""
-        var clearToken = 0
         var clearAllToken = 0
         var dictatedToken = 0
         var hid: BluetoothHID?
@@ -294,12 +287,12 @@ struct TypingView: UIViewRepresentable {
             cluster.distribution = .fillEqually
             cluster.spacing = 6
 
-            // Trái: ẩn bàn phím + tẩy; dưới là mic (giữ để nói). Mic, tẩy ẩn được trong Cài đặt.
+            // Trái: ẩn bàn phím; dưới là mic (giữ để nói), ẩn được trong Cài đặt.
             // Bàn phím 65% chỉ dùng khi xoay ngang, không có nút chuyển.
             let hide = key("keyboard.chevron.compact.down", nil, "Ẩn bàn phím", repeats: false) { [weak self] in
                 _ = self?.textView?.resignFirstResponder()
             }
-            var top: [UIView] = [hide], bottom: [UIView] = []
+            var bottom: [UIView] = []
             if userFlag("showMic") {
                 let mic = UIButton(configuration: .gray())
                 mic.configuration?.image = UIImage(systemName: "mic")
@@ -316,10 +309,7 @@ struct TypingView: UIViewRepresentable {
                 }, for: [.touchUpInside, .touchUpOutside, .touchCancel])
                 bottom.append(mic)
             }
-            if userFlag("showEraser") {
-                top.append(key("eraser", nil, "Xóa ô gõ", repeats: false) { [weak self] in self?.resetBuffer() })
-            }
-            let left = UIStackView(arrangedSubviews: [row(top), row(bottom.isEmpty ? [UIView()] : bottom)])
+            let left = UIStackView(arrangedSubviews: [row([hide]), row(bottom.isEmpty ? [UIView()] : bottom)])
             left.axis = .vertical
             left.distribution = .fillEqually
             left.spacing = 6

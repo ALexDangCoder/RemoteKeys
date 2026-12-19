@@ -20,7 +20,6 @@ struct ContentView: View {
     @AppStorage("appearance") private var appearance = 0
     @Environment(\.scenePhase) private var phase
     @Environment(\.verticalSizeClass) private var verticalSize
-    @State private var clearToken = 0
     @State private var showHelp = false
     @State private var showReceive = false
     @State private var showSettings = false
@@ -31,13 +30,12 @@ struct ContentView: View {
     @State private var dictation = Dictation()
     @State private var dictated = Dictated()
     @State private var micHeld = false
-    /// Bàn phím 65% đang dùng: không có thanh mũi tên iOS nên nút mic, tẩy nằm cạnh ô gõ.
+    /// Bàn phím 65% đang dùng: không có thanh mũi tên iOS nên nút mic nằm cạnh ô gõ.
     @State private var using65 = false
     @State private var clearAllToken = 0
     // Ẩn/hiện từng thành phần, chỉnh trong Cài đặt.
     @AppStorage("showStatus") private var showStatus = true
     @AppStorage("showMic") private var showMic = true
-    @AppStorage("showEraser") private var showEraser = true
     @AppStorage("showClearAll") private var showClearAll = true
     @AppStorage("keyboardMouse") private var keyboardMouse = true
 
@@ -56,7 +54,7 @@ struct ContentView: View {
                 HStack(alignment: .top, spacing: 8) {
                     // Đọc hid.isOn lúc gửi: closure này giữ nguyên suốt đời TypingView.
                     TypingView(onDelta: { [sender, hid] d in hid.isOn ? hid.send(d) : sender.send(d) }, hid: hid,
-                               clearToken: clearToken, clearAllToken: clearAllToken, landscape: verticalSize == .compact,
+                               clearAllToken: clearAllToken, landscape: verticalSize == .compact,
                                bluetooth: bluetooth, clearOnEnter: clearOnEnter, dictated: dictated,
                                onMic: { [dictation] down in
                                    UIImpactFeedbackGenerator(style: down ? .medium : .light).impactOccurred()
@@ -89,13 +87,6 @@ struct ContentView: View {
                             .buttonStyle(.bordered)
                             .accessibilityLabel(tr(keyboardShown ? "Ẩn bàn phím" : "Hiện bàn phím"))
                         }
-                        if showEraser {
-                            Button { clearToken += 1 } label: {
-                                Image(systemName: "eraser").frame(width: 28, height: 28)
-                            }
-                            .buttonStyle(.bordered)
-                            .accessibilityLabel(tr("Xóa ô gõ"))
-                        }
                     }
                     }
                 }
@@ -103,7 +94,7 @@ struct ContentView: View {
             }
             .overlay { if dictation.listening || dictation.error != nil { dictationBanner } }
             // Đổi ngôn ngữ / chỉ biểu tượng thì dựng lại phần UIKit (bàn phím, nhãn trackpad).
-            .id("\(language)-\(iconOnly)-\(keyboardMouse)-\(scrollStrip)-\(showMic)-\(showEraser)")
+            .id("\(language)-\(iconOnly)-\(keyboardMouse)-\(scrollStrip)-\(showMic)")
             .padding(.horizontal, bluetooth ? 10 : 16)
             .padding(.bottom, 8)
             .navigationBarTitleDisplayMode(.inline)
@@ -180,7 +171,6 @@ struct SettingsView: View {
     @AppStorage("voiceLang") private var voiceLang = 0
     @AppStorage("showStatus") private var showStatus = true
     @AppStorage("showMic") private var showMic = true
-    @AppStorage("showEraser") private var showEraser = true
     @AppStorage("showClearAll") private var showClearAll = true
     @AppStorage("keyboardMouse") private var keyboardMouse = true
     @Environment(\.dismiss) private var dismiss
@@ -208,7 +198,6 @@ struct SettingsView: View {
                 Section {
                     Toggle(tr("Trạng thái kết nối"), isOn: $showStatus)
                     Toggle(tr("Nút giữ để nói"), isOn: $showMic)
-                    Toggle(tr("Nút tẩy (xóa ô bên này)"), isOn: $showEraser)
                     Toggle(tr("Nút ✕ xóa hết chữ (cả máy kia)"), isOn: $showClearAll)
                 } header: {
                     Text(tr("Hiện trên màn hình"))
@@ -365,7 +354,7 @@ struct HelpView: View {
                     Text(tr("3. Bấm Cho phép khi máy nhận kết nối, rồi gõ."))
                     Text(tr("4. Cụm Home ↑ End / ← ↓ → trên bàn phím di chuyển con trỏ ở máy nhận. Giữ để lặp."))
                     Text(tr("5. Xoay ngang là tự dùng bàn phím 65% (Telex, nút VI/EN), xoay dọc là bàn phím iOS."))
-                    Text(tr("6. Cài đặt › Enter xong thì xóa ô gõ: bấm Enter xong ô gõ tự xóa chữ cũ. Nút tẩy để xóa ô ngay. Nút ✕ trong ô xóa hết chữ vừa gõ, cả bên máy kia. Ẩn bớt nút trong Cài đặt."))
+                    Text(tr("6. Cài đặt › Enter xong thì xóa ô gõ: bấm Enter xong ô gõ tự xóa chữ cũ. Nút ✕ trong ô xóa hết chữ vừa gõ, cả bên máy kia. Ẩn bớt nút trong Cài đặt."))
                     Text(tr("7. Giữ nút mic để nói, thả tay thì chữ gửi sang máy kia (chọn tiếng Việt hoặc tiếng Anh trong Cài đặt › Giọng nói). Dùng được cả hai chế độ."))
                 }
                 Section(tr("Chế độ Bluetooth (chuột + bàn phím, dùng được với AnyDesk)")) {
