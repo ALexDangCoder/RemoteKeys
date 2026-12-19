@@ -237,14 +237,14 @@ struct TypingView: UIViewRepresentable {
             row.distribution = .fillEqually
             row.spacing = 8
             row.translatesAutoresizingMaskIntoConstraints = false
-            let bar = UIInputView(frame: CGRect(x: 0, y: 0, width: 0, height: 46), inputViewStyle: .keyboard)
+            let bar = UIInputView(frame: CGRect(x: 0, y: 0, width: 0, height: 54), inputViewStyle: .keyboard)
             bar.autoresizingMask = .flexibleWidth
             bar.addSubview(row)
             NSLayoutConstraint.activate([
                 row.leadingAnchor.constraint(equalTo: bar.safeAreaLayoutGuide.leadingAnchor, constant: 10),
                 row.trailingAnchor.constraint(equalTo: bar.safeAreaLayoutGuide.trailingAnchor, constant: -10),
                 row.topAnchor.constraint(equalTo: bar.topAnchor, constant: 6),
-                row.bottomAnchor.constraint(equalTo: bar.bottomAnchor),
+                row.bottomAnchor.constraint(equalTo: bar.bottomAnchor, constant: -8), // khe với bàn phím
             ])
             return bar
         }
