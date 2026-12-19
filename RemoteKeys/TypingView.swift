@@ -25,6 +25,8 @@ struct TypingView: UIViewRepresentable {
     let onMic: (Bool) -> Void
     /// Bàn phím đang hiện. Ẩn đi thì trackpad chiếm thêm chỗ; chạm vào ô gõ là hiện lại.
     @Binding var keyboardShown: Bool
+    /// Đang mở sheet (Cài đặt…): tạm cất bàn phím, không thì nó hiện đè lên sheet.
+    let sheetOpen: Bool
     /// Báo ra ngoài đang dùng bàn phím 65% (không có thanh mũi tên).
     @Binding var using65: Bool
 
@@ -50,7 +52,7 @@ struct TypingView: UIViewRepresentable {
         v.onEmptyBackspace = { [weak c] in c?.emit(Delta(del: 1, ins: "")) }
         c.useKeyboard65(landscape)
         c.onFocus = { [$keyboardShown] in $keyboardShown.wrappedValue = $0 }
-        syncKeyboard(v)
+        syncKeyboard(v, context.coordinator)
         return v
     }
 
@@ -70,15 +72,17 @@ struct TypingView: UIViewRepresentable {
             c.landscape = landscape
             c.useKeyboard65(landscape)
         }
-        syncKeyboard(v)
+        syncKeyboard(v, context.coordinator)
     }
 
-    private func syncKeyboard(_ v: BackspaceTextView) {
-        let shown = $keyboardShown
+    private func syncKeyboard(_ v: BackspaceTextView, _ c: Coordinator) {
+        let shown = $keyboardShown, sheetOpen = sheetOpen
         DispatchQueue.main.async { // đọc giá trị lúc chạy, không dùng giá trị cũ đã chụp
-            let want = shown.wrappedValue
+            let want = shown.wrappedValue && !sheetOpen
             guard v.window != nil, want != v.isFirstResponder else { return }
+            c.quiet = sheetOpen // cất tạm vì sheet: giữ nguyên keyboardShown để đóng sheet thì hiện lại
             _ = want ? v.becomeFirstResponder() : v.resignFirstResponder()
+            c.quiet = false
         }
     }
 
@@ -98,7 +102,8 @@ struct TypingView: UIViewRepresentable {
         var onFocus: ((Bool) -> Void)?
 
         func textViewDidBeginEditing(_ tv: UITextView) { onFocus?(true) }
-        func textViewDidEndEditing(_ tv: UITextView) { onFocus?(false) }
+        func textViewDidEndEditing(_ tv: UITextView) { if !quiet { onFocus?(false) } }
+        var quiet = false
         private var telex = Telex()
         private lazy var keyboard65: Keyboard65View = {
             let k = Keyboard65View()

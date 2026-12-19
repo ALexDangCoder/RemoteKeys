@@ -60,7 +60,8 @@ struct ContentView: View {
                                    UIImpactFeedbackGenerator(style: down ? .medium : .light).impactOccurred()
                                    down ? dictation.start() : dictation.stop()
                                },
-                               keyboardShown: $keyboardShown, using65: $using65)
+                               keyboardShown: $keyboardShown, sheetOpen: showSettings || showHelp || showReceive,
+                               using65: $using65)
                         .padding(.leading, 8)
                         .padding(.trailing, showClearAll ? 36 : 8)
                         .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 12))
