@@ -45,10 +45,6 @@ struct ContentView: View {
         let compact = verticalSize == .compact && keyboardShown
         NavigationStack {
             VStack(spacing: 12) {
-                if showStatus && !compact {
-                    StatusPill(text: bluetooth ? hid.status : sender.status,
-                               connected: bluetooth ? hid.isConnected : sender.isConnected, iconOnly: iconOnly)
-                }
                 if bluetooth && !compact {
                     HStack(spacing: 8) {
                         TrackpadView(hid: hid)
@@ -123,6 +119,17 @@ struct ContentView: View {
                     }
                     .pickerStyle(.segmented)
                     .frame(width: iconOnly ? 140 : 220)
+                }
+                // Trạng thái gọn trên thanh trên; chạm để xem chữ đầy đủ.
+                ToolbarItem(placement: .topBarLeading) {
+                    if showStatus {
+                        let status = bluetooth ? hid.status : sender.status
+                        Menu {
+                            Text(tr(status))
+                        } label: {
+                            StatusPill(text: status, connected: bluetooth ? hid.isConnected : sender.isConnected, iconOnly: true)
+                        }
+                    }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
