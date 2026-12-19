@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// Ô gõ. Dọc: bàn phím iOS + cụm phím chữ T phía trên. Ngang: bàn phím 65% có Telex.
+/// Ô gõ. Dọc: bàn phím iOS + thanh mũi tên phía trên. Ngang: bàn phím 65% có Telex.
 /// Mỗi thay đổi gửi đi một Delta so với lần trước.
 struct Dictated { var token = 0, text = "" }
 
@@ -249,9 +249,9 @@ struct TypingView: UIViewRepresentable {
             return bar
         }
 
-        // MARK: Cụm phím chữ T trên bàn phím iOS
+        // MARK: Thanh mũi tên trên bàn phím iOS
 
-        /// Trái: nút sang bàn phím 65%. Phải: Home ↑ End / ← ↓ →, giữ để lặp.
+        /// Ẩn bàn phím, mic, ← ↑ ↓ → (giữ để lặp).
         private func makeNavBar() -> UIView {
             func key(_ symbol: String?, _ title: String?, _ label: String, repeats: Bool = true,
                      _ action: @escaping () -> Void) -> UIButton {
@@ -269,30 +269,17 @@ struct TypingView: UIViewRepresentable {
                 return b
             }
             let nav: (String) -> () -> Void = { k in { [weak self] in self?.press(k) } }
-            let iconOnly = UserDefaults.standard.bool(forKey: "iconOnly")
             func row(_ views: [UIView]) -> UIStackView {
                 let s = UIStackView(arrangedSubviews: views)
                 s.distribution = .fillEqually
                 s.spacing = 6
                 return s
             }
-            let cluster = UIStackView(arrangedSubviews: [
-                row([key(iconOnly ? "arrow.left.to.line" : nil, iconOnly ? nil : "Home", "Đầu dòng", nav("home")),
-                     key("arrow.up", nil, "Lên", nav("up")),
-                     key(iconOnly ? "arrow.right.to.line" : nil, iconOnly ? nil : "End", "Cuối dòng", nav("end"))]),
-                row([key("arrow.left", nil, "Trái", nav("left")), key("arrow.down", nil, "Xuống", nav("down")),
-                     key("arrow.right", nil, "Phải", nav("right"))]),
-            ])
-            cluster.axis = .vertical
-            cluster.distribution = .fillEqually
-            cluster.spacing = 6
-
-            // Trái: ẩn bàn phím; dưới là mic (giữ để nói), ẩn được trong Cài đặt.
+            // Một hàng: ẩn bàn phím, mic (giữ để nói, ẩn được trong Cài đặt), ← ↑ ↓ →.
             // Bàn phím 65% chỉ dùng khi xoay ngang, không có nút chuyển.
-            let hide = key("keyboard.chevron.compact.down", nil, "Ẩn bàn phím", repeats: false) { [weak self] in
+            var items: [UIView] = [key("keyboard.chevron.compact.down", nil, "Ẩn bàn phím", repeats: false) { [weak self] in
                 _ = self?.textView?.resignFirstResponder()
-            }
-            var bottom: [UIView] = []
+            }]
             if userFlag("showMic") {
                 let mic = UIButton(configuration: .gray())
                 mic.configuration?.image = UIImage(systemName: "mic")
@@ -307,18 +294,14 @@ struct TypingView: UIViewRepresentable {
                     mic?.configuration?.baseForegroundColor = nil
                     self?.onMic?(false)
                 }, for: [.touchUpInside, .touchUpOutside, .touchCancel])
-                bottom.append(mic)
+                items.append(mic)
             }
-            let left = UIStackView(arrangedSubviews: [row([hide]), row(bottom.isEmpty ? [UIView()] : bottom)])
-            left.axis = .vertical
-            left.distribution = .fillEqually
-            left.spacing = 6
-
-            let content = UIStackView(arrangedSubviews: [left, cluster])
-            content.spacing = 12
+            items += [key("arrow.left", nil, "Trái", nav("left")), key("arrow.up", nil, "Lên", nav("up")),
+                      key("arrow.down", nil, "Xuống", nav("down")), key("arrow.right", nil, "Phải", nav("right"))]
+            let content = row(items)
             content.translatesAutoresizingMaskIntoConstraints = false
 
-            let bar = UIInputView(frame: CGRect(x: 0, y: 0, width: 0, height: 100), inputViewStyle: .keyboard)
+            let bar = UIInputView(frame: CGRect(x: 0, y: 0, width: 0, height: 54), inputViewStyle: .keyboard)
             bar.autoresizingMask = .flexibleWidth
             bar.addSubview(content)
             NSLayoutConstraint.activate([
@@ -326,7 +309,6 @@ struct TypingView: UIViewRepresentable {
                 content.trailingAnchor.constraint(equalTo: bar.layoutMarginsGuide.trailingAnchor),
                 content.topAnchor.constraint(equalTo: bar.topAnchor, constant: 6),
                 content.bottomAnchor.constraint(equalTo: bar.bottomAnchor, constant: -6),
-                cluster.widthAnchor.constraint(equalToConstant: 3 * 64 + 12),
             ])
             return bar
         }
