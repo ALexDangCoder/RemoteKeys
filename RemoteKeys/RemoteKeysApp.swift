@@ -31,11 +31,12 @@ struct ContentView: View {
     @State private var dictation = Dictation()
     @State private var dictated = Dictated()
     @State private var micHeld = false
+    /// Bàn phím 65% đang dùng: không có thanh mũi tên iOS nên nút mic, tẩy nằm cạnh ô gõ.
+    @State private var using65 = false
     @State private var clearAllToken = 0
     // Ẩn/hiện từng thành phần, chỉnh trong Cài đặt.
     @AppStorage("showStatus") private var showStatus = true
     @AppStorage("showMic") private var showMic = true
-    @AppStorage("showEnterToggle") private var showEnterToggle = true
     @AppStorage("showEraser") private var showEraser = true
     @AppStorage("showClearAll") private var showClearAll = true
     @AppStorage("keyboardMouse") private var keyboardMouse = true
@@ -56,7 +57,12 @@ struct ContentView: View {
                     // Đọc hid.isOn lúc gửi: closure này giữ nguyên suốt đời TypingView.
                     TypingView(onDelta: { [sender, hid] d in hid.isOn ? hid.send(d) : sender.send(d) }, hid: hid,
                                clearToken: clearToken, clearAllToken: clearAllToken, landscape: verticalSize == .compact,
-                               bluetooth: bluetooth, clearOnEnter: clearOnEnter, dictated: dictated, keyboardShown: $keyboardShown)
+                               bluetooth: bluetooth, clearOnEnter: clearOnEnter, dictated: dictated,
+                               onMic: { [dictation] down in
+                                   UIImpactFeedbackGenerator(style: down ? .medium : .light).impactOccurred()
+                                   down ? dictation.start() : dictation.stop()
+                               },
+                               keyboardShown: $keyboardShown, using65: $using65)
                         .padding(.leading, 8)
                         .padding(.trailing, showClearAll ? 36 : 8)
                         .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 12))
@@ -69,7 +75,9 @@ struct ContentView: View {
                                 .accessibilityLabel(tr("Xóa hết chữ"))
                             }
                         }
-                    // Ô gõ thấp (Bluetooth) thì 2 nút nằm ngang cho vừa.
+                    // Bàn phím iOS đang hiện thì các nút nằm trên thanh mũi tên, ô gõ dài hết.
+                    // Ô gõ thấp (Bluetooth) thì các nút nằm ngang cho vừa.
+                    if !keyboardShown || using65 {
                     (bluetooth ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 8))) {
                         if showMic { micButton }
                         if bluetooth {
@@ -81,14 +89,6 @@ struct ContentView: View {
                             .buttonStyle(.bordered)
                             .accessibilityLabel(tr(keyboardShown ? "Ẩn bàn phím" : "Hiện bàn phím"))
                         }
-                        if showEnterToggle {
-                            Toggle(isOn: $clearOnEnter) {
-                                Image(systemName: "return").frame(width: 28, height: 28)
-                            }
-                            .toggleStyle(.button)
-                            .accessibilityLabel(tr("Enter xóa ô gõ"))
-                            .accessibilityHint(tr(clearOnEnter ? "Đang bật" : "Đang tắt"))
-                        }
                         if showEraser {
                             Button { clearToken += 1 } label: {
                                 Image(systemName: "eraser").frame(width: 28, height: 28)
@@ -97,12 +97,13 @@ struct ContentView: View {
                             .accessibilityLabel(tr("Xóa ô gõ"))
                         }
                     }
+                    }
                 }
                 .frame(maxHeight: bluetooth ? 48 : .infinity)
             }
             .overlay { if dictation.listening || dictation.error != nil { dictationBanner } }
             // Đổi ngôn ngữ / chỉ biểu tượng thì dựng lại phần UIKit (bàn phím, nhãn trackpad).
-            .id("\(language)-\(iconOnly)-\(keyboardMouse)-\(scrollStrip)")
+            .id("\(language)-\(iconOnly)-\(keyboardMouse)-\(scrollStrip)-\(showMic)-\(showEraser)")
             .padding(.horizontal, bluetooth ? 10 : 16)
             .padding(.bottom, 8)
             .navigationBarTitleDisplayMode(.inline)
@@ -179,7 +180,6 @@ struct SettingsView: View {
     @AppStorage("voiceLang") private var voiceLang = 0
     @AppStorage("showStatus") private var showStatus = true
     @AppStorage("showMic") private var showMic = true
-    @AppStorage("showEnterToggle") private var showEnterToggle = true
     @AppStorage("showEraser") private var showEraser = true
     @AppStorage("showClearAll") private var showClearAll = true
     @AppStorage("keyboardMouse") private var keyboardMouse = true
@@ -208,7 +208,6 @@ struct SettingsView: View {
                 Section {
                     Toggle(tr("Trạng thái kết nối"), isOn: $showStatus)
                     Toggle(tr("Nút giữ để nói"), isOn: $showMic)
-                    Toggle(tr("Nút Enter xóa ô"), isOn: $showEnterToggle)
                     Toggle(tr("Nút tẩy (xóa ô bên này)"), isOn: $showEraser)
                     Toggle(tr("Nút ✕ xóa hết chữ (cả máy kia)"), isOn: $showClearAll)
                 } header: {
@@ -366,7 +365,7 @@ struct HelpView: View {
                     Text(tr("3. Bấm Cho phép khi máy nhận kết nối, rồi gõ."))
                     Text(tr("4. Cụm Home ↑ End / ← ↓ → trên bàn phím di chuyển con trỏ ở máy nhận. Giữ để lặp."))
                     Text(tr("5. Xoay ngang để dùng bàn phím 65% (Telex, nút VI/EN). Nút 65% / nút bàn phím để đổi qua lại."))
-                    Text(tr("6. Nút ↵ cạnh ô gõ (tô màu là đang bật): bấm Enter xong thì ô gõ tự xóa chữ cũ. Nút tẩy để xóa ô ngay. Nút ✕ trong ô xóa hết chữ vừa gõ, cả bên máy kia. Ẩn bớt nút trong Cài đặt."))
+                    Text(tr("6. Cài đặt › Enter xong thì xóa ô gõ: bấm Enter xong ô gõ tự xóa chữ cũ. Nút tẩy để xóa ô ngay. Nút ✕ trong ô xóa hết chữ vừa gõ, cả bên máy kia. Ẩn bớt nút trong Cài đặt."))
                     Text(tr("7. Giữ nút mic để nói, thả tay thì chữ gửi sang máy kia (chọn tiếng Việt hoặc tiếng Anh trong Cài đặt › Giọng nói). Dùng được cả hai chế độ."))
                 }
                 Section(tr("Chế độ Bluetooth (chuột + bàn phím, dùng được với AnyDesk)")) {

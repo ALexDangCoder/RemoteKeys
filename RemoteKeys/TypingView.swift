@@ -5,6 +5,9 @@ import UIKit
 /// Mỗi thay đổi gửi đi một Delta so với lần trước.
 struct Dictated { var token = 0, text = "" }
 
+/// Công tắc trong Cài đặt, mặc định bật khi chưa chỉnh lần nào.
+func userFlag(_ key: String) -> Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
+
 struct TypingView: UIViewRepresentable {
     let onDelta: (Delta) -> Void
     let hid: BluetoothHID
@@ -20,8 +23,12 @@ struct TypingView: UIViewRepresentable {
     let clearOnEnter: Bool
     /// Chữ từ giọng nói; đổi token thì chèn vào ô và gửi đi.
     let dictated: Dictated
+    /// Nút mic trên thanh mũi tên: true khi chạm, false khi nhả.
+    let onMic: (Bool) -> Void
     /// Bàn phím đang hiện. Ẩn đi thì trackpad chiếm thêm chỗ; chạm vào ô gõ là hiện lại.
     @Binding var keyboardShown: Bool
+    /// Báo ra ngoài đang dùng bàn phím 65% (không có thanh mũi tên).
+    @Binding var using65: Bool
 
     func makeCoordinator() -> Coordinator { Coordinator(onDelta: onDelta) }
 
@@ -34,6 +41,8 @@ struct TypingView: UIViewRepresentable {
         v.delegate = c
         c.textView = v
         c.hid = hid
+        c.onMic = onMic
+        c.onKeyboard65 = { [$using65] on in DispatchQueue.main.async { $using65.wrappedValue = on } }
         c.clearAllToken = clearAllToken
         c.landscape = landscape
         c.setBluetooth(bluetooth)
@@ -88,6 +97,8 @@ struct TypingView: UIViewRepresentable {
         var clearAllToken = 0
         var dictatedToken = 0
         var hid: BluetoothHID?
+        var onMic: ((Bool) -> Void)?
+        var onKeyboard65: ((Bool) -> Void)?
         var landscape = false
         private(set) var bluetooth = false
         var clearOnEnter = false
@@ -167,6 +178,7 @@ struct TypingView: UIViewRepresentable {
         func useKeyboard65(_ on: Bool) {
             guard let tv = textView else { return }
             telex.reset()
+            onKeyboard65?(on)
             if on {
                 let screen = tv.window?.windowScene?.screen.bounds.size ?? CGSize(width: 393, height: 852)
                 // Bluetooth có thêm hàng nút chuột phía trên nên bàn phím thấp hơn chút.
@@ -282,14 +294,38 @@ struct TypingView: UIViewRepresentable {
             cluster.distribution = .fillEqually
             cluster.spacing = 6
 
+            // Trái: 65% + ẩn bàn phím; dưới là mic (giữ để nói) + tẩy, ẩn được trong Cài đặt.
             let toggle = key("keyboard", iconOnly ? nil : "65%", "Bàn phím 65%", repeats: false) { [weak self] in self?.useKeyboard65(true) }
-            let left = UIStackView(arrangedSubviews: [toggle, UIView()])
+            let hide = key("keyboard.chevron.compact.down", nil, "Ẩn bàn phím", repeats: false) { [weak self] in
+                _ = self?.textView?.resignFirstResponder()
+            }
+            var tools: [UIView] = []
+            if userFlag("showMic") {
+                let mic = UIButton(configuration: .gray())
+                mic.configuration?.image = UIImage(systemName: "mic")
+                mic.accessibilityLabel = tr("Giữ để nói")
+                mic.addAction(UIAction { [weak self, weak mic] _ in
+                    mic?.configuration?.baseBackgroundColor = .systemRed
+                    mic?.configuration?.baseForegroundColor = .white
+                    self?.onMic?(true)
+                }, for: .touchDown)
+                mic.addAction(UIAction { [weak self, weak mic] _ in
+                    mic?.configuration?.baseBackgroundColor = nil
+                    mic?.configuration?.baseForegroundColor = nil
+                    self?.onMic?(false)
+                }, for: [.touchUpInside, .touchUpOutside, .touchCancel])
+                tools.append(mic)
+            }
+            if userFlag("showEraser") {
+                tools.append(key("eraser", nil, "Xóa ô gõ", repeats: false) { [weak self] in self?.resetBuffer() })
+            }
+            let left = UIStackView(arrangedSubviews: [row([toggle, hide]), row(tools.isEmpty ? [UIView()] : tools)])
             left.axis = .vertical
             left.distribution = .fillEqually
             left.spacing = 6
 
-            let content = UIStackView(arrangedSubviews: [left, UIView(), cluster])
-            content.spacing = 6
+            let content = UIStackView(arrangedSubviews: [left, cluster])
+            content.spacing = 12
             content.translatesAutoresizingMaskIntoConstraints = false
 
             let bar = UIInputView(frame: CGRect(x: 0, y: 0, width: 0, height: 100), inputViewStyle: .keyboard)
@@ -300,7 +336,6 @@ struct TypingView: UIViewRepresentable {
                 content.trailingAnchor.constraint(equalTo: bar.layoutMarginsGuide.trailingAnchor),
                 content.topAnchor.constraint(equalTo: bar.topAnchor, constant: 6),
                 content.bottomAnchor.constraint(equalTo: bar.bottomAnchor, constant: -6),
-                left.widthAnchor.constraint(equalToConstant: 96),
                 cluster.widthAnchor.constraint(equalToConstant: 3 * 64 + 12),
             ])
             return bar

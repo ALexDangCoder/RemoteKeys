@@ -92,13 +92,11 @@ final class Keyboard65View: UIInputView, UIInputViewAudioFeedback {
         applyMouse()
     }
 
-    private static func flag(_ key: String) -> Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
-
     private func applyMouse() {
-        let swipe = hid != nil && Self.flag("keyboardMouse")
+        let swipe = hid != nil && userFlag("keyboardMouse")
         movePan.isEnabled = swipe
         keys.joined().forEach { $0.1.fireOnRelease = swipe } // lướt thì phím không gõ nhầm
-        strip.isHidden = hid == nil || !Self.flag("scrollStrip")
+        strip.isHidden = hid == nil || !userFlag("scrollStrip")
         setNeedsLayout()
     }
 
