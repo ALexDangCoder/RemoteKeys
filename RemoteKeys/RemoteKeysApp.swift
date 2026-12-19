@@ -238,18 +238,16 @@ struct SettingsView: View {
                 } footer: {
                     Text(tr("Ngôn ngữ nghe khi giữ nút mic."))
                 }
-                Section {
-                    Toggle(tr("Chế độ Bluetooth"), isOn: $bluetooth)
-                    if bluetooth {
-                        StatusPill(text: hid.status, connected: hid.isConnected)
-                        Button(tr("Kết nối máy mới"), systemImage: "plus.circle") { hid.restart() }
-                        Button(tr("Ngắt kết nối"), systemImage: "xmark.circle", role: .destructive) { bluetooth = false }
-                    }
+                // Bật/tắt Bluetooth bằng thanh Wi-Fi | Bluetooth ở màn chính.
+                if bluetooth { Section {
+                    StatusPill(text: hid.status, connected: hid.isConnected)
+                    Button(tr("Kết nối máy mới"), systemImage: "plus.circle") { hid.restart() }
+                    Button(tr("Ngắt kết nối"), systemImage: "xmark.circle", role: .destructive) { bluetooth = false }
                 } header: {
                     Text(tr("Bluetooth"))
                 } footer: {
                     Text(tr("Kết nối máy mới: trên máy kia mở RemoteKeys › ⋯ › Nhận Bluetooth. Quên hẳn: vào Cài đặt › Bluetooth của máy kia, chọn Quên thiết bị này."))
-                }
+                } }
             }
             .navigationTitle(tr("Cài đặt"))
             .navigationBarTitleDisplayMode(.inline)

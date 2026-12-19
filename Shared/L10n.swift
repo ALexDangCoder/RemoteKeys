@@ -99,7 +99,6 @@ enum L10n {
         "Chỉ hiện biểu tượng": "Icons only",
         "Ẩn chữ trên các nút, dùng biểu tượng thay thế.": "Hide button labels and use icons instead.",
         "Ngôn ngữ": "Language",
-        "Chế độ Bluetooth": "Bluetooth mode",
         "Kết nối máy mới": "Connect new device",
         "Ngắt kết nối": "Disconnect",
         "Kết nối máy mới: trên máy kia mở RemoteKeys › ⋯ › Nhận Bluetooth. Quên hẳn: vào Cài đặt › Bluetooth của máy kia, chọn Quên thiết bị này.":
