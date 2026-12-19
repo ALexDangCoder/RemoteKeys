@@ -364,7 +364,7 @@ struct HelpView: View {
                     Text(tr("2. Mở app RemoteKeys và để màn hình này mở."))
                     Text(tr("3. Bấm Cho phép khi máy nhận kết nối, rồi gõ."))
                     Text(tr("4. Cụm Home ↑ End / ← ↓ → trên bàn phím di chuyển con trỏ ở máy nhận. Giữ để lặp."))
-                    Text(tr("5. Xoay ngang để dùng bàn phím 65% (Telex, nút VI/EN). Nút 65% / nút bàn phím để đổi qua lại."))
+                    Text(tr("5. Xoay ngang là tự dùng bàn phím 65% (Telex, nút VI/EN), xoay dọc là bàn phím iOS."))
                     Text(tr("6. Cài đặt › Enter xong thì xóa ô gõ: bấm Enter xong ô gõ tự xóa chữ cũ. Nút tẩy để xóa ô ngay. Nút ✕ trong ô xóa hết chữ vừa gõ, cả bên máy kia. Ẩn bớt nút trong Cài đặt."))
                     Text(tr("7. Giữ nút mic để nói, thả tay thì chữ gửi sang máy kia (chọn tiếng Việt hoặc tiếng Anh trong Cài đặt › Giọng nói). Dùng được cả hai chế độ."))
                 }

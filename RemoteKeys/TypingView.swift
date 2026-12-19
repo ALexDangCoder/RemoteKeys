@@ -218,7 +218,7 @@ struct TypingView: UIViewRepresentable {
             case .delete: press("delete")
             case .nav(let key): press(key)
             case .langChanged: telex.reset()
-            case .switchKeyboard: useKeyboard65(false)
+            case .dismiss: _ = textView?.resignFirstResponder()
             }
         }
 
@@ -294,12 +294,12 @@ struct TypingView: UIViewRepresentable {
             cluster.distribution = .fillEqually
             cluster.spacing = 6
 
-            // Trái: 65% + ẩn bàn phím; dưới là mic (giữ để nói) + tẩy, ẩn được trong Cài đặt.
-            let toggle = key("keyboard", iconOnly ? nil : "65%", "Bàn phím 65%", repeats: false) { [weak self] in self?.useKeyboard65(true) }
+            // Trái: ẩn bàn phím + tẩy; dưới là mic (giữ để nói). Mic, tẩy ẩn được trong Cài đặt.
+            // Bàn phím 65% chỉ dùng khi xoay ngang, không có nút chuyển.
             let hide = key("keyboard.chevron.compact.down", nil, "Ẩn bàn phím", repeats: false) { [weak self] in
                 _ = self?.textView?.resignFirstResponder()
             }
-            var tools: [UIView] = []
+            var top: [UIView] = [hide], bottom: [UIView] = []
             if userFlag("showMic") {
                 let mic = UIButton(configuration: .gray())
                 mic.configuration?.image = UIImage(systemName: "mic")
@@ -314,12 +314,12 @@ struct TypingView: UIViewRepresentable {
                     mic?.configuration?.baseForegroundColor = nil
                     self?.onMic?(false)
                 }, for: [.touchUpInside, .touchUpOutside, .touchCancel])
-                tools.append(mic)
+                bottom.append(mic)
             }
             if userFlag("showEraser") {
-                tools.append(key("eraser", nil, "Xóa ô gõ", repeats: false) { [weak self] in self?.resetBuffer() })
+                top.append(key("eraser", nil, "Xóa ô gõ", repeats: false) { [weak self] in self?.resetBuffer() })
             }
-            let left = UIStackView(arrangedSubviews: [row([toggle, hide]), row(tools.isEmpty ? [UIView()] : tools)])
+            let left = UIStackView(arrangedSubviews: [row(top), row(bottom.isEmpty ? [UIView()] : bottom)])
             left.axis = .vertical
             left.distribution = .fillEqually
             left.spacing = 6

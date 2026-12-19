@@ -5,7 +5,7 @@ import UIKit
 /// Có `hid` (Bluetooth): lướt trên phím để di chuột (phím gõ khi nhả tay), thanh dọc bên phải để cuộn.
 final class Keyboard65View: UIInputView, UIInputViewAudioFeedback {
     enum Event {
-        case text(Character), space, enter, tab, backspace, delete, nav(String), langChanged, switchKeyboard
+        case text(Character), space, enter, tab, backspace, delete, nav(String), langChanged, dismiss
     }
 
     var onEvent: ((Event) -> Void)?
@@ -188,7 +188,7 @@ final class Keyboard65View: UIInputView, UIInputViewAudioFeedback {
             case .shift: symbol = shift ? "shift.fill" : "shift"; b.accessibilityLabel = tr("Shift")
             case .caps: symbol = caps ? "capslock.fill" : "capslock"; b.accessibilityLabel = tr("Caps Lock")
             case .lang: title = vietnamese ? "VI" : "EN"; size = 15
-            case .mode: symbol = "keyboard.chevron.compact.down"; b.accessibilityLabel = tr("Bàn phím iOS")
+            case .mode: symbol = "keyboard.chevron.compact.down"; b.accessibilityLabel = tr("Ẩn bàn phím")
             case .nav(let key, let label):
                 if let s = Self.arrowSymbols[key] ?? (iconOnly ? Self.navIcons[key] : nil) { symbol = s }
                 else { title = label; size = 12 }
@@ -223,7 +223,7 @@ final class Keyboard65View: UIInputView, UIInputViewAudioFeedback {
         case .shift: shift.toggle(); refreshLabels()
         case .caps: caps.toggle(); shift = false; refreshLabels()
         case .lang: vietnamese.toggle(); refreshLabels(); onEvent?(.langChanged)
-        case .mode: onEvent?(.switchKeyboard)
+        case .mode: onEvent?(.dismiss)
         }
     }
 }
