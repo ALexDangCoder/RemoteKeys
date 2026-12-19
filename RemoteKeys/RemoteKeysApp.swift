@@ -141,6 +141,7 @@ struct SettingsView: View {
     @AppStorage("bluetooth") private var bluetooth = false
     @AppStorage("language") private var language = 0
     @AppStorage("iconOnly") private var iconOnly = false
+    @AppStorage("voiceLang") private var voiceLang = 0
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -182,6 +183,18 @@ struct SettingsView: View {
                         Text("English").tag(2)
                     }
                     .pickerStyle(.segmented)
+                }
+                Section {
+                    Picker(tr("Giọng nói"), selection: $voiceLang) {
+                        Text(tr("Theo app")).tag(0)
+                        Text("Tiếng Việt").tag(1)
+                        Text("English").tag(2)
+                    }
+                    .pickerStyle(.segmented)
+                } header: {
+                    Text(tr("Giọng nói"))
+                } footer: {
+                    Text(tr("Ngôn ngữ nghe khi giữ nút mic."))
                 }
                 Section {
                     Toggle(tr("Chế độ Bluetooth"), isOn: $bluetooth)
@@ -303,7 +316,7 @@ struct HelpView: View {
                     Text(tr("4. Cụm Home ↑ End / ← ↓ → trên bàn phím di chuyển con trỏ ở máy nhận. Giữ để lặp."))
                     Text(tr("5. Xoay ngang để dùng bàn phím 65% (Telex, nút VI/EN). Nút 65% / nút bàn phím để đổi qua lại."))
                     Text(tr("6. Nút ↵ cạnh ô gõ (tô màu là đang bật): bấm Enter xong thì ô gõ tự xóa chữ cũ. Nút tẩy để xóa ô ngay."))
-                    Text(tr("7. Giữ nút mic để nói, thả tay thì chữ gửi sang máy kia (tiếng Việt hoặc tiếng Anh theo ngôn ngữ app). Dùng được cả hai chế độ."))
+                    Text(tr("7. Giữ nút mic để nói, thả tay thì chữ gửi sang máy kia (chọn tiếng Việt hoặc tiếng Anh trong Cài đặt › Giọng nói). Dùng được cả hai chế độ."))
                 }
                 Section(tr("Chế độ Bluetooth (chuột + bàn phím, dùng được với AnyDesk)")) {
                     Text(tr("1. Máy gõ: chọn Bluetooth ở thanh trên, cho phép quyền Bluetooth."))

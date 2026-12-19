@@ -42,7 +42,10 @@ final class Dictation {
     }
 
     private func begin() {
-        let locale = Locale(identifier: L10n.english ? "en-US" : "vi-VN")
+        // "voiceLang": 0 theo ngôn ngữ app, 1 tiếng Việt, 2 tiếng Anh.
+        let voice = UserDefaults.standard.integer(forKey: "voiceLang")
+        let english = voice == 0 ? L10n.english : voice == 2
+        let locale = Locale(identifier: english ? "en-US" : "vi-VN")
         guard let recognizer = SFSpeechRecognizer(locale: locale), recognizer.isAvailable else {
             fail(tr("Nhận dạng giọng nói chưa sẵn sàng"))
             return
