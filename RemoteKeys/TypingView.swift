@@ -101,6 +101,12 @@ struct TypingView: UIViewRepresentable {
         var clearOnEnter = false
         var onFocus: ((Bool) -> Void)?
 
+        /// Bỏ mục AutoFill (Danh bạ, Mật khẩu…): chạm vào ô trống là iOS bật bong bóng đè lên thanh trên.
+        func textView(_ tv: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
+            let kept = suggestedActions.filter { ($0 as? UIMenu)?.identifier != .autoFill }
+            return kept.isEmpty ? nil : UIMenu(children: kept)
+        }
+
         func textViewDidBeginEditing(_ tv: UITextView) { onFocus?(true) }
         func textViewDidEndEditing(_ tv: UITextView) { if !quiet { onFocus?(false) } }
         var quiet = false
@@ -181,7 +187,7 @@ struct TypingView: UIViewRepresentable {
                 let screen = tv.window?.windowScene?.screen.bounds.size ?? CGSize(width: 393, height: 852)
                 // Một chiều cao cho cả Wi-Fi và Bluetooth: iOS không đo lại bàn phím đang mở khi đổi chế độ,
                 // nên chiều cao khác nhau làm hàng nút chuột (Bluetooth) đè lên ô gõ.
-                keyboard65.preferredHeight = landscape ? min(screen.width, screen.height) * 0.58 : 270
+                keyboard65.preferredHeight = landscape ? min(screen.width, screen.height) * 0.54 : 270
                 keyboard65.hid = bluetooth ? hid : nil
                 tv.inputView = keyboard65
                 tv.inputAccessoryView = bluetooth ? mouseBar : nil
@@ -243,13 +249,13 @@ struct TypingView: UIViewRepresentable {
             row.distribution = .fillEqually
             row.spacing = 8
             row.translatesAutoresizingMaskIntoConstraints = false
-            let bar = UIInputView(frame: CGRect(x: 0, y: 0, width: 0, height: 54), inputViewStyle: .keyboard)
+            let bar = UIInputView(frame: CGRect(x: 0, y: 0, width: 0, height: 48), inputViewStyle: .keyboard)
             bar.autoresizingMask = .flexibleWidth
             bar.addSubview(row)
             NSLayoutConstraint.activate([
                 row.leadingAnchor.constraint(equalTo: bar.safeAreaLayoutGuide.leadingAnchor, constant: 10),
                 row.trailingAnchor.constraint(equalTo: bar.safeAreaLayoutGuide.trailingAnchor, constant: -10),
-                row.topAnchor.constraint(equalTo: bar.topAnchor, constant: 6),
+                row.topAnchor.constraint(equalTo: bar.topAnchor, constant: 2),
                 row.bottomAnchor.constraint(equalTo: bar.bottomAnchor, constant: -8), // khe với bàn phím
             ])
             return bar
