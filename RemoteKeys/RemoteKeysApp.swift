@@ -31,13 +31,25 @@ struct ContentView: View {
     @State private var dictation = Dictation()
     @State private var dictated = Dictated()
     @State private var micHeld = false
+    @State private var clearAllToken = 0
+    // Ẩn/hiện từng thành phần, chỉnh trong Cài đặt.
+    @AppStorage("showStatus") private var showStatus = true
+    @AppStorage("showMic") private var showMic = true
+    @AppStorage("showEnterToggle") private var showEnterToggle = true
+    @AppStorage("showEraser") private var showEraser = true
+    @AppStorage("showClearAll") private var showClearAll = true
+    @AppStorage("keyboardMouse") private var keyboardMouse = true
 
     var body: some View {
+        // Ngang + bàn phím 65% đang hiện: bàn phím thành trackpad, nhường chỗ cho ô gõ.
+        let compact = verticalSize == .compact && keyboardShown
         NavigationStack {
             VStack(spacing: 12) {
-                StatusPill(text: bluetooth ? hid.status : sender.status,
-                           connected: bluetooth ? hid.isConnected : sender.isConnected, iconOnly: iconOnly)
-                if bluetooth {
+                if showStatus && !compact {
+                    StatusPill(text: bluetooth ? hid.status : sender.status,
+                               connected: bluetooth ? hid.isConnected : sender.isConnected, iconOnly: iconOnly)
+                }
+                if bluetooth && !compact {
                     HStack(spacing: 8) {
                         TrackpadView(hid: hid)
                             .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 16))
@@ -46,14 +58,24 @@ struct ContentView: View {
                 }
                 HStack(alignment: .top, spacing: 8) {
                     // Đọc hid.isOn lúc gửi: closure này giữ nguyên suốt đời TypingView.
-                    TypingView(onDelta: { [sender, hid] d in hid.isOn ? hid.send(d) : sender.send(d) },
-                               clearToken: clearToken, landscape: verticalSize == .compact, bluetooth: bluetooth,
-                               clearOnEnter: clearOnEnter, dictated: dictated, keyboardShown: $keyboardShown)
-                        .padding(.horizontal, 8)
+                    TypingView(onDelta: { [sender, hid] d in hid.isOn ? hid.send(d) : sender.send(d) }, hid: hid,
+                               clearToken: clearToken, clearAllToken: clearAllToken, landscape: verticalSize == .compact,
+                               bluetooth: bluetooth, clearOnEnter: clearOnEnter, dictated: dictated, keyboardShown: $keyboardShown)
+                        .padding(.leading, 8)
+                        .padding(.trailing, showClearAll ? 36 : 8)
                         .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 12))
+                        .overlay(alignment: bluetooth ? .trailing : .topTrailing) {
+                            if showClearAll {
+                                Button { clearAllToken += 1 } label: {
+                                    Image(systemName: "xmark.circle.fill").font(.title3).foregroundStyle(.secondary)
+                                        .frame(width: 36, height: 44)
+                                }
+                                .accessibilityLabel(tr("Xóa hết chữ"))
+                            }
+                        }
                     // Ô gõ thấp (Bluetooth) thì 2 nút nằm ngang cho vừa.
                     (bluetooth ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 8))) {
-                        micButton
+                        if showMic { micButton }
                         if bluetooth {
                             // Ẩn bàn phím để trackpad to hơn.
                             Button { keyboardShown.toggle() } label: {
@@ -63,24 +85,28 @@ struct ContentView: View {
                             .buttonStyle(.bordered)
                             .accessibilityLabel(tr(keyboardShown ? "Ẩn bàn phím" : "Hiện bàn phím"))
                         }
-                        Toggle(isOn: $clearOnEnter) {
-                            Image(systemName: "return").frame(width: 28, height: 28)
+                        if showEnterToggle {
+                            Toggle(isOn: $clearOnEnter) {
+                                Image(systemName: "return").frame(width: 28, height: 28)
+                            }
+                            .toggleStyle(.button)
+                            .accessibilityLabel(tr("Enter xóa ô gõ"))
+                            .accessibilityHint(tr(clearOnEnter ? "Đang bật" : "Đang tắt"))
                         }
-                        .toggleStyle(.button)
-                        .accessibilityLabel(tr("Enter xóa ô gõ"))
-                        .accessibilityHint(tr(clearOnEnter ? "Đang bật" : "Đang tắt"))
-                        Button { clearToken += 1 } label: {
-                            Image(systemName: "eraser").frame(width: 28, height: 28)
+                        if showEraser {
+                            Button { clearToken += 1 } label: {
+                                Image(systemName: "eraser").frame(width: 28, height: 28)
+                            }
+                            .buttonStyle(.bordered)
+                            .accessibilityLabel(tr("Xóa ô gõ"))
                         }
-                        .buttonStyle(.bordered)
-                        .accessibilityLabel(tr("Xóa ô gõ"))
                     }
                 }
                 .frame(maxHeight: bluetooth ? 48 : .infinity)
             }
             .overlay { if dictation.listening || dictation.error != nil { dictationBanner } }
             // Đổi ngôn ngữ / chỉ biểu tượng thì dựng lại phần UIKit (bàn phím, nhãn trackpad).
-            .id("\(language)-\(iconOnly)")
+            .id("\(language)-\(iconOnly)-\(keyboardMouse)-\(scrollStrip)")
             .padding(.horizontal, bluetooth ? 10 : 16)
             .padding(.bottom, 8)
             .navigationBarTitleDisplayMode(.inline)
@@ -142,6 +168,12 @@ struct SettingsView: View {
     @AppStorage("language") private var language = 0
     @AppStorage("iconOnly") private var iconOnly = false
     @AppStorage("voiceLang") private var voiceLang = 0
+    @AppStorage("showStatus") private var showStatus = true
+    @AppStorage("showMic") private var showMic = true
+    @AppStorage("showEnterToggle") private var showEnterToggle = true
+    @AppStorage("showEraser") private var showEraser = true
+    @AppStorage("showClearAll") private var showClearAll = true
+    @AppStorage("keyboardMouse") private var keyboardMouse = true
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -159,9 +191,19 @@ struct SettingsView: View {
                         }
                     }
                     Toggle(tr("Thanh cuộn cạnh trackpad"), isOn: $scrollStrip)
+                    Toggle(tr("Lướt trên bàn phím 65% để di chuột"), isOn: $keyboardMouse)
                 }
                 Section(tr("Bàn phím")) {
                     Toggle(tr("Enter xong thì xóa ô gõ"), isOn: $clearOnEnter)
+                }
+                Section {
+                    Toggle(tr("Trạng thái kết nối"), isOn: $showStatus)
+                    Toggle(tr("Nút giữ để nói"), isOn: $showMic)
+                    Toggle(tr("Nút Enter xóa ô"), isOn: $showEnterToggle)
+                    Toggle(tr("Nút tẩy (xóa ô bên này)"), isOn: $showEraser)
+                    Toggle(tr("Nút ✕ xóa hết chữ (cả máy kia)"), isOn: $showClearAll)
+                } header: {
+                    Text(tr("Hiện trên màn hình"))
                 }
                 Section {
                     Picker(tr("Giao diện"), selection: $appearance) {
@@ -315,7 +357,7 @@ struct HelpView: View {
                     Text(tr("3. Bấm Cho phép khi máy nhận kết nối, rồi gõ."))
                     Text(tr("4. Cụm Home ↑ End / ← ↓ → trên bàn phím di chuyển con trỏ ở máy nhận. Giữ để lặp."))
                     Text(tr("5. Xoay ngang để dùng bàn phím 65% (Telex, nút VI/EN). Nút 65% / nút bàn phím để đổi qua lại."))
-                    Text(tr("6. Nút ↵ cạnh ô gõ (tô màu là đang bật): bấm Enter xong thì ô gõ tự xóa chữ cũ. Nút tẩy để xóa ô ngay."))
+                    Text(tr("6. Nút ↵ cạnh ô gõ (tô màu là đang bật): bấm Enter xong thì ô gõ tự xóa chữ cũ. Nút tẩy để xóa ô ngay. Nút ✕ trong ô xóa hết chữ vừa gõ, cả bên máy kia. Ẩn bớt nút trong Cài đặt."))
                     Text(tr("7. Giữ nút mic để nói, thả tay thì chữ gửi sang máy kia (chọn tiếng Việt hoặc tiếng Anh trong Cài đặt › Giọng nói). Dùng được cả hai chế độ."))
                 }
                 Section(tr("Chế độ Bluetooth (chuột + bàn phím, dùng được với AnyDesk)")) {
@@ -324,6 +366,7 @@ struct HelpView: View {
                     Text(tr("3. Máy kia là iPhone/iPad: bật Cài đặt › Trợ năng › Cảm ứng › AssistiveTouch để hiện con trỏ."))
                     Text(tr("4. Gõ tiếng Việt: trên máy kia vào Cài đặt › Cài đặt chung › Bàn phím › Bàn phím phần cứng › Tiếng Việt › Telex. Máy gõ gửi phím thô."))
                     Text(tr("Trackpad: kéo 1 ngón di chuột; chạm nửa trái/phải để click trái/phải; 2 ngón kéo để cuộn dọc, ngang; chạm giữ rồi kéo để kéo thả. Thanh dọc bên phải để cuộn nhanh (bật/tắt trong Cài đặt)."))
+                    Text(tr("Xoay ngang, hiện bàn phím 65%: chạm phím để gõ, lướt trên phím để di chuột, thanh dọc bên phải để cuộn, hai nút phía trên là chuột trái/phải (giữ nút rồi lướt để kéo thả)."))
                     Text(tr("5. Không ghép được: xóa thiết bị kia trong Cài đặt › Bluetooth của cả hai máy rồi làm lại. Để app mở trên máy gõ."))
                 }
                 Section(tr("Lưu ý")) {

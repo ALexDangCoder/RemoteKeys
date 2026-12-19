@@ -7,8 +7,11 @@ struct Dictated { var token = 0, text = "" }
 
 struct TypingView: UIViewRepresentable {
     let onDelta: (Delta) -> Void
+    let hid: BluetoothHID
     /// Tăng giá trị này để xóa ô (chỉ xóa bên gửi, không xóa chữ đã gửi sang máy nhận).
     let clearToken: Int
+    /// Tăng giá trị này để xóa hết chữ trong ô, cả chữ đã gửi sang máy kia.
+    let clearAllToken: Int
     /// Xoay ngang thì tự dùng bàn phím 65%.
     let landscape: Bool
     /// Chế độ Bluetooth gửi mã phím thô: chỉ bàn phím ASCII, tắt Telex trong app (máy kia tự bỏ dấu).
@@ -30,6 +33,8 @@ struct TypingView: UIViewRepresentable {
         let c = context.coordinator
         v.delegate = c
         c.textView = v
+        c.hid = hid
+        c.clearAllToken = clearAllToken
         c.landscape = landscape
         c.setBluetooth(bluetooth)
         c.clearOnEnter = clearOnEnter
@@ -47,6 +52,10 @@ struct TypingView: UIViewRepresentable {
         if c.clearToken != clearToken {
             c.clearToken = clearToken
             c.resetBuffer()
+        }
+        if c.clearAllToken != clearAllToken {
+            c.clearAllToken = clearAllToken
+            c.clearAll()
         }
         if c.bluetooth != bluetooth { c.setBluetooth(bluetooth) }
         c.clearOnEnter = clearOnEnter
@@ -76,7 +85,9 @@ struct TypingView: UIViewRepresentable {
         /// Chữ máy nhận đã có từ lần reset gần nhất, ngay trước con trỏ.
         var sent = ""
         var clearToken = 0
+        var clearAllToken = 0
         var dictatedToken = 0
+        var hid: BluetoothHID?
         var landscape = false
         private(set) var bluetooth = false
         var clearOnEnter = false
@@ -91,6 +102,7 @@ struct TypingView: UIViewRepresentable {
             return k
         }()
         private lazy var navBar: UIView = makeNavBar()
+        private lazy var mouseBar: UIView = makeMouseBar()
 
         init(onDelta: @escaping (Delta) -> Void) { self.onDelta = onDelta }
 
@@ -122,6 +134,12 @@ struct TypingView: UIViewRepresentable {
             emit(Delta(del: 0, ins: gap + text))
         }
 
+        /// Xóa hết chữ đã gõ trong ô, máy kia cũng xóa theo.
+        func clearAll() {
+            telex.reset()
+            if !sent.isEmpty { emit(Delta(del: sent.count, ins: "")) }
+        }
+
         /// Con trỏ bên nhận sắp rời chỗ cũ: bắt đầu buffer mới để diff không xóa nhầm chữ ở vị trí mới.
         func resetBuffer() {
             textView?.text = ""
@@ -143,7 +161,7 @@ struct TypingView: UIViewRepresentable {
             textView?.keyboardType = on ? .asciiCapable : .default
             textView?.autocorrectionType = on ? .no : .default
             resetBuffer()
-            textView?.reloadInputViews()
+            useKeyboard65(textView?.inputView === keyboard65)
         }
 
         func useKeyboard65(_ on: Bool) {
@@ -151,9 +169,11 @@ struct TypingView: UIViewRepresentable {
             telex.reset()
             if on {
                 let screen = tv.window?.windowScene?.screen.bounds.size ?? CGSize(width: 393, height: 852)
-                keyboard65.preferredHeight = landscape ? min(screen.width, screen.height) * 0.68 : 270
+                // Bluetooth có thêm hàng nút chuột phía trên nên bàn phím thấp hơn chút.
+                keyboard65.preferredHeight = landscape ? min(screen.width, screen.height) * (bluetooth ? 0.58 : 0.68) : 270
+                keyboard65.hid = bluetooth ? hid : nil
                 tv.inputView = keyboard65
-                tv.inputAccessoryView = nil
+                tv.inputAccessoryView = bluetooth ? mouseBar : nil
             } else {
                 tv.inputView = nil
                 tv.inputAccessoryView = navBar
@@ -188,6 +208,40 @@ struct TypingView: UIViewRepresentable {
             case .langChanged: telex.reset()
             case .switchKeyboard: useKeyboard65(false)
             }
+        }
+
+        // MARK: Nút chuột trên bàn phím 65%
+
+        /// Chuột trái | Chuột phải. Nhấn = nhấn nút, nhả = nhả: giữ nút này rồi lướt bàn phím là kéo thả.
+        private func makeMouseBar() -> UIView {
+            let iconOnly = UserDefaults.standard.bool(forKey: "iconOnly")
+            let haptic = UIImpactFeedbackGenerator(style: .light)
+            func button(_ label: String, _ symbol: String, _ id: UInt8) -> UIButton {
+                let b = UIButton(configuration: .gray())
+                b.configuration?.image = UIImage(systemName: symbol)
+                b.configuration?.title = iconOnly ? nil : tr(label)
+                b.configuration?.imagePadding = 6
+                b.accessibilityLabel = tr(label)
+                b.addAction(UIAction { [weak self] _ in haptic.impactOccurred(); self?.hid?.setButton(id, true) }, for: .touchDown)
+                b.addAction(UIAction { [weak self] _ in self?.hid?.setButton(id, false) },
+                            for: [.touchUpInside, .touchUpOutside, .touchCancel])
+                return b
+            }
+            let row = UIStackView(arrangedSubviews: [button("Chuột trái", "cursorarrow.click", 1),
+                                                     button("Chuột phải", "contextualmenu.and.cursorarrow", 2)])
+            row.distribution = .fillEqually
+            row.spacing = 8
+            row.translatesAutoresizingMaskIntoConstraints = false
+            let bar = UIInputView(frame: CGRect(x: 0, y: 0, width: 0, height: 46), inputViewStyle: .keyboard)
+            bar.autoresizingMask = .flexibleWidth
+            bar.addSubview(row)
+            NSLayoutConstraint.activate([
+                row.leadingAnchor.constraint(equalTo: bar.layoutMarginsGuide.leadingAnchor),
+                row.trailingAnchor.constraint(equalTo: bar.layoutMarginsGuide.trailingAnchor),
+                row.topAnchor.constraint(equalTo: bar.topAnchor, constant: 6),
+                row.bottomAnchor.constraint(equalTo: bar.bottomAnchor),
+            ])
+            return bar
         }
 
         // MARK: Cụm phím chữ T trên bàn phím iOS
@@ -289,23 +343,34 @@ final class BackspaceTextView: UITextView {
 final class RepeatButton: UIButton {
     var onFire: (() -> Void)?
     var repeats = true
+    /// Bắn khi nhả tay thay vì khi chạm (bàn phím lướt để di chuột: lướt thì bị hủy, không gõ).
+    var fireOnRelease = false
+    private var fired = false
     private var timer: Timer?
 
     convenience init(configuration: UIButton.Configuration) {
         self.init(type: .system)
         self.configuration = configuration
         addTarget(self, action: #selector(down), for: .touchDown)
-        addTarget(self, action: #selector(up), for: [.touchUpInside, .touchUpOutside, .touchCancel])
+        addTarget(self, action: #selector(lift), for: .touchUpInside)
+        addTarget(self, action: #selector(up), for: [.touchUpOutside, .touchCancel])
     }
 
     @objc private func down() {
-        onFire?()
+        fired = !fireOnRelease
+        if fired { onFire?() }
         guard repeats else { return }
         timer = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: false) { [weak self] _ in
+            if self?.fired == false { self?.fired = true; self?.onFire?() }
             self?.timer = Timer.scheduledTimer(withTimeInterval: 0.07, repeats: true) { [weak self] _ in
                 self?.onFire?()
             }
         }
+    }
+
+    @objc private func lift() {
+        if !fired { onFire?() }
+        up()
     }
 
     @objc private func up() {

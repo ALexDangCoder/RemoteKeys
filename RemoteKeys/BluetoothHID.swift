@@ -87,6 +87,18 @@ final class BluetoothHID: NSObject, CBPeripheralManagerDelegate, CBCentralManage
         if pending.isEmpty { flushMouse() }
     }
 
+    @ObservationIgnored private var rest = CGPoint.zero // phần lẻ chưa gửi
+
+    /// Ngón tay kéo (trackpad, lướt bàn phím 65%) thành chuyển động chuột; kéo nhanh thì con trỏ đi xa hơn.
+    func pointer(_ t: CGPoint, velocity v: CGPoint) {
+        let speed = UserDefaults.standard.double(forKey: "mouseSpeed") // chỉnh trong Cài đặt, mặc định 1,5
+        let gain = (speed > 0 ? speed : 1.5) * (1 + min(hypot(v.x, v.y) / 800, 2))
+        rest.x += t.x * gain; rest.y += t.y * gain
+        let dx = Int(rest.x), dy = Int(rest.y)
+        rest.x -= CGFloat(dx); rest.y -= CGFloat(dy)
+        if dx != 0 || dy != 0 { move(dx: dx, dy: dy) }
+    }
+
     func click(_ button: UInt8) {
         guard let c = mouseChar else { return }
         enqueue(Data([button, 0, 0, 0, 0]), c)

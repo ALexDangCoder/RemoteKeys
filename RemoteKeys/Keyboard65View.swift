@@ -2,6 +2,7 @@ import UIKit
 
 /// Bàn phím 65% vẽ riêng: 5 hàng × 16 đơn vị, cụm mũi tên chữ T ở góc phải dưới,
 /// cột Home / PgUp / PgDn / End bên phải. Chỉ báo phím đã bấm; Telex do Coordinator lo.
+/// Có `hid` (Bluetooth): lướt trên phím để di chuột (phím gõ khi nhả tay), thanh dọc bên phải để cuộn.
 final class Keyboard65View: UIInputView, UIInputViewAudioFeedback {
     enum Event {
         case text(Character), space, enter, tab, backspace, delete, nav(String), langChanged, switchKeyboard
@@ -14,8 +15,14 @@ final class Keyboard65View: UIInputView, UIInputViewAudioFeedback {
         didSet { frame.size.height = preferredHeight; invalidateIntrinsicContentSize() }
     }
 
+    weak var hid: BluetoothHID? { didSet { applyMouse() } }
+
     private var shift = false
     private var caps = false
+    private let movePan = UIPanGestureRecognizer()
+    private let strip = UIView()
+    private var wheelRest: CGFloat = 0
+    private let tick = UISelectionFeedbackGenerator()
 
     private enum Kind {
         case char(Character, Character) // thường, khi Shift
@@ -66,6 +73,56 @@ final class Keyboard65View: UIInputView, UIInputViewAudioFeedback {
         keys = Self.layout.map { row in row.map { ($0, makeButton($0)) } }
         keys.joined().forEach { addSubview($0.1) }
         refreshLabels()
+
+        movePan.addTarget(self, action: #selector(swipe(_:)))
+        movePan.maximumNumberOfTouches = 1
+        addGestureRecognizer(movePan)
+        strip.backgroundColor = Self.modColor
+        strip.layer.cornerRadius = 6
+        let icon = UIImageView(image: UIImage(systemName: "arrow.up.and.down"))
+        icon.tintColor = .secondaryLabel
+        icon.translatesAutoresizingMaskIntoConstraints = false
+        strip.addSubview(icon)
+        NSLayoutConstraint.activate([icon.centerXAnchor.constraint(equalTo: strip.centerXAnchor),
+                                     icon.centerYAnchor.constraint(equalTo: strip.centerYAnchor)])
+        strip.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(scroll(_:))))
+        strip.isAccessibilityElement = true
+        strip.accessibilityLabel = tr("Thanh cuộn")
+        addSubview(strip)
+        applyMouse()
+    }
+
+    private static func flag(_ key: String) -> Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
+
+    private func applyMouse() {
+        let swipe = hid != nil && Self.flag("keyboardMouse")
+        movePan.isEnabled = swipe
+        keys.joined().forEach { $0.1.fireOnRelease = swipe } // lướt thì phím không gõ nhầm
+        strip.isHidden = hid == nil || !Self.flag("scrollStrip")
+        setNeedsLayout()
+    }
+
+    @objc private func swipe(_ g: UIPanGestureRecognizer) {
+        hid?.pointer(g.translation(in: self), velocity: g.velocity(in: self))
+        g.setTranslation(.zero, in: self)
+    }
+
+    /// Kéo xuống = nội dung đi xuống (cuộn lên), giống thanh cuộn cạnh trackpad.
+    @objc private func scroll(_ g: UIPanGestureRecognizer) {
+        strip.backgroundColor = g.state == .began || g.state == .changed ? .tintColor.withAlphaComponent(0.3) : Self.modColor
+        wheelRest += g.translation(in: strip).y / 8
+        g.setTranslation(.zero, in: strip)
+        let w = Int(wheelRest)
+        if w != 0 {
+            wheelRest -= CGFloat(w)
+            hid?.move(dx: 0, dy: 0, wheel: w)
+            tick.selectionChanged()
+        }
+        if g.state == .ended || g.state == .cancelled { wheelRest = 0 }
+    }
+
+    override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+        g !== movePan || strip.isHidden || !strip.frame.insetBy(dx: -4, dy: 0).contains(g.location(in: self))
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
@@ -78,7 +135,11 @@ final class Keyboard65View: UIInputView, UIInputViewAudioFeedback {
         super.layoutSubviews()
         let gap: CGFloat = 5
         let s = safeAreaInsets
-        let area = bounds.inset(by: UIEdgeInsets(top: 6, left: max(s.left, 4), bottom: max(s.bottom, 4), right: max(s.right, 4)))
+        var area = bounds.inset(by: UIEdgeInsets(top: 6, left: max(s.left, 4), bottom: max(s.bottom, 4), right: max(s.right, 4)))
+        if !strip.isHidden {
+            strip.frame = CGRect(x: area.maxX - 40, y: area.minY, width: 40, height: area.height)
+            area.size.width -= 40 + gap
+        }
         let rowHeight = (area.height - gap * 4) / 5
         let unit = (area.width + gap) / 16 // mỗi đơn vị gồm cả khe phía sau
         for (r, row) in keys.enumerated() {

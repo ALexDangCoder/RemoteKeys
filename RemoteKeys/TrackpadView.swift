@@ -74,13 +74,7 @@ struct TrackpadView: UIViewRepresentable {
     func updateUIView(_ v: UIView, context: Context) {}
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
-        /// Độ nhạy con trỏ, chỉnh trong Cài đặt (mặc định 1,5).
-        static var speed: CGFloat {
-            let v = UserDefaults.standard.double(forKey: "mouseSpeed")
-            return v > 0 ? v : 1.5
-        }
         let hid: BluetoothHID
-        private var rest = CGPoint.zero // phần lẻ chưa gửi
         private var wheelRest = CGPoint.zero
 
         let highlights = [UIView(), UIView()]
@@ -103,13 +97,8 @@ struct TrackpadView: UIViewRepresentable {
         }
 
         @objc func move(_ g: UIPanGestureRecognizer) {
-            let t = g.translation(in: g.view), v = g.velocity(in: g.view)
+            hid.pointer(g.translation(in: g.view), velocity: g.velocity(in: g.view))
             g.setTranslation(.zero, in: g.view)
-            let gain = Self.speed * (1 + min(hypot(v.x, v.y) / 800, 2)) // kéo nhanh thì con trỏ đi xa hơn
-            rest.x += t.x * gain; rest.y += t.y * gain
-            let dx = Int(rest.x), dy = Int(rest.y)
-            rest.x -= CGFloat(dx); rest.y -= CGFloat(dy)
-            if dx != 0 || dy != 0 { hid.move(dx: dx, dy: dy) }
         }
 
         /// Cuộn kiểu tự nhiên: kéo xuống/sang phải thì nội dung đi theo ngón tay.
