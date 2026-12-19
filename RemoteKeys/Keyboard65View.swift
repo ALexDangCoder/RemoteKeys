@@ -133,7 +133,8 @@ final class Keyboard65View: UIInputView, UIInputViewAudioFeedback {
         super.layoutSubviews()
         let gap: CGFloat = 5
         let s = safeAreaInsets
-        var area = bounds.inset(by: UIEdgeInsets(top: 6, left: max(s.left, 4), bottom: max(s.bottom, 4), right: max(s.right, 4)))
+        // Lề ngang = vùng an toàn + 10, thẳng hàng với ô gõ và hàng nút chuột phía trên.
+        var area = bounds.inset(by: UIEdgeInsets(top: 6, left: s.left + 10, bottom: max(s.bottom, 4), right: s.right + 10))
         if !strip.isHidden {
             strip.frame = CGRect(x: area.maxX - 40, y: area.minY, width: 40, height: area.height)
             area.size.width -= 40 + gap

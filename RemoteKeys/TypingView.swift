@@ -241,8 +241,8 @@ struct TypingView: UIViewRepresentable {
             bar.autoresizingMask = .flexibleWidth
             bar.addSubview(row)
             NSLayoutConstraint.activate([
-                row.leadingAnchor.constraint(equalTo: bar.layoutMarginsGuide.leadingAnchor),
-                row.trailingAnchor.constraint(equalTo: bar.layoutMarginsGuide.trailingAnchor),
+                row.leadingAnchor.constraint(equalTo: bar.safeAreaLayoutGuide.leadingAnchor, constant: 10),
+                row.trailingAnchor.constraint(equalTo: bar.safeAreaLayoutGuide.trailingAnchor, constant: -10),
                 row.topAnchor.constraint(equalTo: bar.topAnchor, constant: 6),
                 row.bottomAnchor.constraint(equalTo: bar.bottomAnchor),
             ])
