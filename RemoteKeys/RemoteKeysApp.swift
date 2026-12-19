@@ -81,10 +81,12 @@ struct ContentView: View {
                         if bluetooth {
                             // Ẩn bàn phím để trackpad to hơn.
                             Button { keyboardShown.toggle() } label: {
+                                // Cùng kiểu ô gõ: khối bo góc 12, rộng bằng thanh cuộn.
                                 Image(systemName: keyboardShown ? "keyboard.chevron.compact.down" : "keyboard")
-                                    .frame(width: 28, height: 28)
+                                    .font(.body.weight(.semibold))
+                                    .frame(width: 52, height: 48)
+                                    .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 12))
                             }
-                            .buttonStyle(.bordered)
                             .accessibilityLabel(tr(keyboardShown ? "Ẩn bàn phím" : "Hiện bàn phím"))
                         }
                     }
@@ -291,10 +293,8 @@ extension ContentView {
         Image(systemName: dictation.listening ? "mic.fill" : "mic")
             .font(.body.weight(.semibold))
             .foregroundStyle(dictation.listening ? .white : Color.accentColor)
-            .frame(width: 28, height: 28)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 7)
-            .background(dictation.listening ? Color.red : Color.accentColor.opacity(0.15), in: .capsule)
+            .frame(width: 52, height: 48)
+            .background(dictation.listening ? Color.red : Color(.secondarySystemBackground), in: .rect(cornerRadius: 12))
             .scaleEffect(dictation.listening ? 1.1 : 1)
             .animation(.spring(duration: 0.2), value: dictation.listening)
             .gesture(DragGesture(minimumDistance: 0)
