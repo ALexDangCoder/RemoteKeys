@@ -131,6 +131,7 @@ struct ContentView: View {
                         }
                     }
                 }
+                .noGlass()
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button(tr("Hướng dẫn"), systemImage: "questionmark.circle") { showHelp = true }
@@ -141,6 +142,7 @@ struct ContentView: View {
                     }
                     .accessibilityLabel(tr("Thêm"))
                 }
+                .noGlass()
             }
             .sheet(isPresented: $showHelp) { HelpView() }
             .sheet(isPresented: $showReceive) { ReceiveView() }
@@ -382,5 +384,12 @@ struct HelpView: View {
             }
             .navigationTitle(tr("Hướng dẫn"))
         }
+    }
+}
+
+extension ToolbarContent {
+    /// Bỏ lớp kính bọc quanh nút trên thanh (iOS 26+).
+    @ToolbarContentBuilder func noGlass() -> some ToolbarContent {
+        if #available(iOS 26, *) { sharedBackgroundVisibility(.hidden) } else { self }
     }
 }
