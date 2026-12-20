@@ -111,5 +111,6 @@ assert(Telex.keystrokes(for: "abc 123") == "abc 123")
 assert(HIDKeys.system("home", android: false)! == (HIDKeys.gui, 0x0B))
 assert(HIDKeys.system("back", android: true)! == (0, 0x29))
 assert(HIDKeys.system("nope", android: true) == nil)
+assert(HIDKeys.system("back", android: false) == nil && HIDKeys.iosMouseButton["back"] == 0x08)
 
 print("OK")

@@ -235,6 +235,10 @@ struct SettingsView: View {
                             Text("Android").tag(1)
                         }
                         .pickerStyle(.segmented)
+                        if targetOS == 0 {
+                            Text(tr("iPhone/iPad: Quay lại và Đa nhiệm là nút chuột 4, 5. Trên máy nhận vào Cài đặt › Trợ năng › Cảm ứng › AssistiveTouch › Thiết bị › RemoteKeys › Tùy chỉnh nút bổ sung, bấm nút trong app rồi chọn thao tác (Trình chuyển ứng dụng; Quay lại thì tạo cử chỉ vuốt từ mép trái). Lần đầu sau cập nhật cần quên thiết bị và ghép lại."))
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
                     }
                     Toggle(tr("Trạng thái kết nối"), isOn: $showStatus)
                     Toggle(tr("Nút giữ để nói"), isOn: $showMic)

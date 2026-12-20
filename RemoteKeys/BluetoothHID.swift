@@ -76,6 +76,7 @@ final class BluetoothHID: NSObject, CBPeripheralManagerDelegate, CBCentralManage
     /// Home / Đa nhiệm / Quay lại, theo loại máy nhận chọn trong Cài đặt.
     func system(_ action: String) {
         let android = UserDefaults.standard.integer(forKey: "targetOS") == 1
+        if !android, let b = HIDKeys.iosMouseButton[action] { return click(b) }
         if let (m, u) = HIDKeys.system(action, android: android) { tap(u, modifiers: m) }
     }
 

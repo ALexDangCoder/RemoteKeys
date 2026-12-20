@@ -62,6 +62,7 @@ enum L10n {
         "Ô gõ": "Text field",
         "Nút Quay lại, Home, Đa nhiệm (Bluetooth)": "Back, Home, App switcher buttons (Bluetooth)",
         "Máy nhận": "Receiver",
+        "iPhone/iPad: Quay lại và Đa nhiệm là nút chuột 4, 5. Trên máy nhận vào Cài đặt › Trợ năng › Cảm ứng › AssistiveTouch › Thiết bị › RemoteKeys › Tùy chỉnh nút bổ sung, bấm nút trong app rồi chọn thao tác (Trình chuyển ứng dụng; Quay lại thì tạo cử chỉ vuốt từ mép trái). Lần đầu sau cập nhật cần quên thiết bị và ghép lại.": "iPhone/iPad: Back and App switcher are mouse buttons 4 and 5. On the receiver open Settings › Accessibility › Touch › AssistiveTouch › Devices › RemoteKeys › Customize Additional Buttons, press the button in this app, then pick an action (App Switcher; for Back, create a swipe-from-left-edge gesture). After this update, forget the device and pair again once.",
         "Quay lại": "Back",
         "Màn hình chính": "Home",
         "Đa nhiệm": "App switcher",
