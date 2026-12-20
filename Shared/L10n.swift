@@ -59,6 +59,8 @@ enum L10n {
         "Chế độ": "Mode",
         "Ẩn bàn phím": "Hide keyboard",
         "Hiện bàn phím": "Show keyboard",
+        "Ẩn ô gõ": "Hide text field",
+        "Hiện ô gõ": "Show text field",
         "Enter xóa ô gõ": "Enter clears input",
         "Đang bật": "On",
         "Đang tắt": "Off",

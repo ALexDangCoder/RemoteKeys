@@ -38,6 +38,8 @@ struct ContentView: View {
     @AppStorage("showMic") private var showMic = true
     @AppStorage("showClearAll") private var showClearAll = true
     @AppStorage("keyboardMouse") private var keyboardMouse = true
+    /// Ẩn ô gõ chỉ ẩn phần nhìn: ô vẫn giữ bàn phím và vẫn gửi chữ.
+    @AppStorage("showField") private var showField = true
 
     var body: some View {
         // Ngang + bàn phím 65% đang hiện: bàn phím thành trackpad, nhường chỗ cho ô gõ.
@@ -62,11 +64,13 @@ struct ContentView: View {
                                },
                                keyboardShown: $keyboardShown, sheetOpen: showSettings || showHelp || showReceive,
                                using65: $using65)
-                        .padding(.leading, 8)
-                        .padding(.trailing, showClearAll ? 36 : 8)
-                        .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 12))
+                        .padding(.leading, showField ? 8 : 0)
+                        .padding(.trailing, !showField ? 0 : showClearAll ? 36 : 8)
+                        .background(showField ? Color(.secondarySystemBackground) : .clear, in: .rect(cornerRadius: 12))
+                        .frame(maxWidth: showField ? .infinity : 0)
+                        .opacity(showField ? 1 : 0)
                         .overlay(alignment: bluetooth ? .trailing : .topTrailing) {
-                            if showClearAll {
+                            if showClearAll && showField {
                                 Button { clearAllToken += 1 } label: {
                                     Image(systemName: "xmark.circle.fill").font(.title3).foregroundStyle(.secondary)
                                         .frame(width: 36, height: 44)
@@ -76,8 +80,16 @@ struct ContentView: View {
                         }
                     // Bàn phím iOS đang hiện thì các nút nằm trên thanh mũi tên, ô gõ dài hết.
                     // Ô gõ thấp (Bluetooth) thì các nút nằm ngang cho vừa.
+                    if !showField { Spacer(minLength: 0) }
                     if !keyboardShown || using65 {
                     (bluetooth ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 8))) {
+                        Button { showField.toggle() } label: {
+                            Image(systemName: showField ? "eye.slash" : "character.cursor.ibeam")
+                                .font(.body.weight(.semibold))
+                                .frame(width: 52, height: 48)
+                                .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 12))
+                        }
+                        .accessibilityLabel(tr(showField ? "Ẩn ô gõ" : "Hiện ô gõ"))
                         if showMic { micButton }
                         if bluetooth {
                             // Ẩn bàn phím để trackpad to hơn.
