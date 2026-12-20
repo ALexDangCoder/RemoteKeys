@@ -107,4 +107,9 @@ assert(Telex.keystrokes(for: "Tiếng Việt có dấu.") == "Tieengs Vieetj cos
 assert(Telex.keystrokes(for: "người đường") == "nguwowif dduwowngf")
 assert(Telex.keystrokes(for: "abc 123") == "abc 123")
 
+// Nút đa nhiệm
+assert(HIDKeys.system("home", android: false)! == (HIDKeys.gui, 0x0B))
+assert(HIDKeys.system("back", android: true)! == (0, 0x29))
+assert(HIDKeys.system("nope", android: true) == nil)
+
 print("OK")

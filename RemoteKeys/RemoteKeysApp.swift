@@ -41,6 +41,7 @@ struct ContentView: View {
     @AppStorage("keyboardMouse") private var keyboardMouse = true
     /// Ẩn ô gõ chỉ ẩn phần nhìn: ô vẫn giữ bàn phím và vẫn gửi chữ.
     @AppStorage("showField") private var showField = true
+    @AppStorage("multitaskKeys") private var multitaskKeys = false
 
     var body: some View {
         // Ngang + bàn phím 65% đang hiện: bàn phím thành trackpad, nhường chỗ cho ô gõ.
@@ -74,7 +75,17 @@ struct ContentView: View {
                     // Bàn phím iOS đang hiện thì các nút nằm trên thanh mũi tên, ô gõ dài hết.
                     // Ô gõ thấp (Bluetooth) thì các nút nằm ngang cho vừa.
                     // Ô gõ ẩn: hiện ← ↑ ↓ → thay chỗ (bàn phím hiện thì đã có trên thanh mũi tên).
-                    if !showField && !keyboardShown {
+                    if !showField && !keyboardShown && multitaskKeys && bluetooth {
+                        ForEach([("arrow.uturn.backward", "back", "Quay lại"), ("house", "home", "Màn hình chính"),
+                                 ("square.stack", "switcher", "Đa nhiệm")], id: \.1) { icon, key, label in
+                            Button { hid.system(key) } label: {
+                                Image(systemName: icon).font(.body.weight(.semibold))
+                                    .frame(maxWidth: .infinity).frame(height: 48)
+                                    .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 12))
+                            }
+                            .accessibilityLabel(tr(label))
+                        }
+                    } else if !showField && !keyboardShown {
                         ForEach([("arrow.left", "left", "Trái"), ("arrow.up", "up", "Lên"),
                                  ("arrow.down", "down", "Xuống"), ("arrow.right", "right", "Phải")], id: \.1) { icon, key, label in
                             Button { nav = (nav.id + 1, key) } label: {
@@ -190,6 +201,8 @@ struct SettingsView: View {
     @AppStorage("showClearAll") private var showClearAll = true
     @AppStorage("keyboardMouse") private var keyboardMouse = true
     @AppStorage("showField") private var showField = true
+    @AppStorage("multitaskKeys") private var multitaskKeys = false
+    @AppStorage("targetOS") private var targetOS = 0
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -214,6 +227,16 @@ struct SettingsView: View {
                 }
                 Section {
                     Toggle(tr("Ô gõ"), isOn: $showField)
+                    if !showField {
+                        Toggle(tr("Nút đa nhiệm thay mũi tên"), isOn: $multitaskKeys)
+                        if multitaskKeys {
+                            Picker(tr("Máy nhận"), selection: $targetOS) {
+                                Text("iPhone / iPad").tag(0)
+                                Text("Android").tag(1)
+                            }
+                            .pickerStyle(.segmented)
+                        }
+                    }
                     Toggle(tr("Trạng thái kết nối"), isOn: $showStatus)
                     Toggle(tr("Nút giữ để nói"), isOn: $showMic)
                     Toggle(tr("Nút ✕ xóa hết chữ (cả máy kia)"), isOn: $showClearAll)

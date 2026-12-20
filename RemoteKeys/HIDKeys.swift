@@ -45,6 +45,22 @@ enum HIDKeys {
         return nil
     }
 
+    static let gui: UInt8 = 0x08, alt: UInt8 = 0x04
+
+    /// Nút đa nhiệm = phím tắt bàn phím của máy nhận: (modifier, usage). Không cần đổi Report Map nên khỏi ghép đôi lại.
+    /// ponytail: iPhone chỉ hỗ trợ một phần phím tắt iPad (Cmd+Tab, Cmd+[ tùy app); cần chắc thì thêm Consumer Control (AC Home).
+    static func system(_ action: String, android: Bool) -> (UInt8, UInt8)? {
+        switch (action, android) {
+        case ("home", false): return (gui, 0x0B)     // Cmd+H
+        case ("switcher", false): return (gui, 0x2B) // Cmd+Tab
+        case ("back", false): return (gui, 0x2F)     // Cmd+[
+        case ("home", true): return (gui, 0x28)      // Meta+Enter
+        case ("switcher", true): return (gui, 0x2B)  // Meta+Tab: Gần đây
+        case ("back", true): return (0, 0x29)        // Esc
+        default: return nil
+        }
+    }
+
     static let nav: [String: UInt8] = [
         "right": 0x4F, "left": 0x50, "down": 0x51, "up": 0x52,
         "home": 0x4A, "pgup": 0x4B, "delete": 0x4C, "end": 0x4D, "pgdn": 0x4E,

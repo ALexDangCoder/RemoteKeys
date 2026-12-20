@@ -73,6 +73,12 @@ final class BluetoothHID: NSObject, CBPeripheralManagerDelegate, CBCentralManage
         if let k = d.key, let u = HIDKeys.nav[k] { tap(u) }
     }
 
+    /// Home / Đa nhiệm / Quay lại, theo loại máy nhận chọn trong Cài đặt.
+    func system(_ action: String) {
+        let android = UserDefaults.standard.integer(forKey: "targetOS") == 1
+        if let (m, u) = HIDKeys.system(action, android: android) { tap(u, modifiers: m) }
+    }
+
     private func tap(_ usage: UInt8, modifiers: UInt8 = 0) {
         guard let c = keyboardChar else { return }
         enqueue(Data([modifiers, 0, usage, 0, 0, 0, 0, 0]), c)
