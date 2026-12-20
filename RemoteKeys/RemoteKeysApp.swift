@@ -33,6 +33,7 @@ struct ContentView: View {
     /// Bàn phím 65% đang dùng: không có thanh mũi tên iOS nên nút mic nằm cạnh ô gõ.
     @State private var using65 = false
     @State private var clearAllToken = 0
+    @State private var nav = (id: 0, key: "")
     // Ẩn/hiện từng thành phần, chỉnh trong Cài đặt.
     @AppStorage("showStatus") private var showStatus = true
     @AppStorage("showMic") private var showMic = true
@@ -45,7 +46,8 @@ struct ContentView: View {
         // Ngang + bàn phím 65% đang hiện: bàn phím thành trackpad, nhường chỗ cho ô gõ.
         let compact = verticalSize == .compact && keyboardShown
         NavigationStack {
-            VStack(spacing: 12) {
+            // Hàng ô gõ gập (ô ẩn + bàn phím hiện) thì bỏ khoảng cách, khỏi dư lề trên thanh mũi tên.
+            VStack(spacing: !showField && keyboardShown ? 0 : 12) {
                 if bluetooth && !compact {
                     HStack(spacing: 8) {
                         TrackpadView(hid: hid)
@@ -54,23 +56,13 @@ struct ContentView: View {
                     }
                 }
                 HStack(alignment: .top, spacing: 8) {
-                    // Đọc hid.isOn lúc gửi: closure này giữ nguyên suốt đời TypingView.
-                    TypingView(onDelta: { [sender, hid] d in hid.isOn ? hid.send(d) : sender.send(d) }, hid: hid,
-                               clearAllToken: clearAllToken, landscape: verticalSize == .compact,
-                               bluetooth: bluetooth, clearOnEnter: clearOnEnter, dictated: dictated,
-                               onMic: { [dictation] down in
-                                   UIImpactFeedbackGenerator(style: down ? .medium : .light).impactOccurred()
-                                   down ? dictation.start() : dictation.stop()
-                               },
-                               keyboardShown: $keyboardShown, sheetOpen: showSettings || showHelp || showReceive,
-                               using65: $using65)
-                        .padding(.leading, showField ? 8 : 0)
-                        .padding(.trailing, !showField ? 0 : showClearAll ? 36 : 8)
-                        .background(showField ? Color(.secondarySystemBackground) : .clear, in: .rect(cornerRadius: 12))
-                        .frame(maxWidth: showField ? .infinity : 0)
-                        .opacity(showField ? 1 : 0)
+                    if showField {
+                    typingView
+                        .padding(.leading, 8)
+                        .padding(.trailing, showClearAll ? 36 : 8)
+                        .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 12))
                         .overlay(alignment: bluetooth ? .trailing : .topTrailing) {
-                            if showClearAll && showField {
+                            if showClearAll {
                                 Button { clearAllToken += 1 } label: {
                                     Image(systemName: "xmark.circle.fill").font(.title3).foregroundStyle(.secondary)
                                         .frame(width: 36, height: 44)
@@ -78,9 +70,22 @@ struct ContentView: View {
                                 .accessibilityLabel(tr("Xóa hết chữ"))
                             }
                         }
+                    }
                     // Bàn phím iOS đang hiện thì các nút nằm trên thanh mũi tên, ô gõ dài hết.
                     // Ô gõ thấp (Bluetooth) thì các nút nằm ngang cho vừa.
-                    if !showField { Spacer(minLength: 0) }
+                    // Ô gõ ẩn: hiện ← ↑ ↓ → thay chỗ (bàn phím hiện thì đã có trên thanh mũi tên).
+                    if !showField && !keyboardShown {
+                        ForEach([("arrow.left", "left", "Trái"), ("arrow.up", "up", "Lên"),
+                                 ("arrow.down", "down", "Xuống"), ("arrow.right", "right", "Phải")], id: \.1) { icon, key, label in
+                            Button { nav = (nav.id + 1, key) } label: {
+                                Image(systemName: icon).font(.body.weight(.semibold))
+                                    .frame(maxWidth: .infinity).frame(height: 48)
+                                    .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 12))
+                            }
+                            .buttonRepeatBehavior(.enabled)
+                            .accessibilityLabel(tr(label))
+                        }
+                    }
                     // Ô gõ ẩn + bàn phím đang hiện: gập cả hàng, khỏi để lại khoảng trống trên bàn phím.
                     if !keyboardShown || (using65 && showField) {
                     (bluetooth ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 8))) {
@@ -100,6 +105,8 @@ struct ContentView: View {
                     }
                 }
                 .frame(maxHeight: !showField && keyboardShown ? 0 : bluetooth ? 48 : .infinity)
+                // Ô gõ ẩn vẫn phải có trong cây view để giữ bàn phím và gửi chữ: nằm nền, không chiếm chỗ.
+                .background { if !showField { typingView.frame(width: 1, height: 1).opacity(0) } }
             }
             .overlay { if dictation.listening || dictation.error != nil { dictationBanner } }
             // Đổi ngôn ngữ / chỉ biểu tượng thì dựng lại phần UIKit (bàn phím, nhãn trackpad).
@@ -295,6 +302,19 @@ struct StatusPill: View {
 }
 
 extension ContentView {
+    private var typingView: some View {
+        // Đọc hid.isOn lúc gửi: closure này giữ nguyên suốt đời TypingView.
+        TypingView(onDelta: { [sender, hid] d in hid.isOn ? hid.send(d) : sender.send(d) }, hid: hid,
+                   clearAllToken: clearAllToken, nav: nav, landscape: verticalSize == .compact,
+                   bluetooth: bluetooth, clearOnEnter: clearOnEnter, dictated: dictated,
+                   onMic: { [dictation] down in
+                       UIImpactFeedbackGenerator(style: down ? .medium : .light).impactOccurred()
+                       down ? dictation.start() : dictation.stop()
+                   },
+                   keyboardShown: $keyboardShown, sheetOpen: showSettings || showHelp || showReceive,
+                   using65: $using65)
+    }
+
     /// Giữ để nói, thả tay thì gửi chữ.
     private var micButton: some View {
         Image(systemName: dictation.listening ? "mic.fill" : "mic")

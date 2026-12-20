@@ -13,6 +13,8 @@ struct TypingView: UIViewRepresentable {
     let hid: BluetoothHID
     /// Tăng giá trị này để xóa hết chữ trong ô, cả chữ đã gửi sang máy kia.
     let clearAllToken: Int
+    /// Phím mũi tên bấm từ SwiftUI (ô gõ ẩn): id đổi thì gửi key một lần.
+    let nav: (id: Int, key: String)
     /// Xoay ngang thì tự dùng bàn phím 65%.
     let landscape: Bool
     /// Chế độ Bluetooth gửi mã phím thô: chỉ bàn phím ASCII, tắt Telex trong app (máy kia tự bỏ dấu).
@@ -44,6 +46,7 @@ struct TypingView: UIViewRepresentable {
         c.onMic = onMic
         c.onKeyboard65 = { [$using65] on in DispatchQueue.main.async { $using65.wrappedValue = on } }
         c.clearAllToken = clearAllToken
+        c.navId = nav.id
         c.landscape = landscape
         c.setBluetooth(bluetooth)
         c.clearOnEnter = clearOnEnter
@@ -58,6 +61,10 @@ struct TypingView: UIViewRepresentable {
 
     func updateUIView(_ v: BackspaceTextView, context: Context) {
         let c = context.coordinator
+        if c.navId != nav.id {
+            c.navId = nav.id
+            c.press(nav.key)
+        }
         if c.clearAllToken != clearAllToken {
             c.clearAllToken = clearAllToken
             c.clearAll()
@@ -92,6 +99,7 @@ struct TypingView: UIViewRepresentable {
         /// Chữ máy nhận đã có từ lần reset gần nhất, ngay trước con trỏ.
         var sent = ""
         var clearAllToken = 0
+        var navId = 0
         var dictatedToken = 0
         var hid: BluetoothHID?
         var onMic: ((Bool) -> Void)?
@@ -162,7 +170,7 @@ struct TypingView: UIViewRepresentable {
             telex.reset()
         }
 
-        private func press(_ key: String) {
+        func press(_ key: String) {
             resetBuffer()
             onDelta(Delta(del: 0, ins: "", key: key))
         }
