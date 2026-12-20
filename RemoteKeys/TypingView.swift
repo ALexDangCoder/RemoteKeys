@@ -271,7 +271,7 @@ struct TypingView: UIViewRepresentable {
 
         // MARK: Thanh mũi tên trên bàn phím iOS
 
-        /// Ẩn bàn phím, mic, ← ↑ ↓ → (giữ để lặp).
+        /// ← ↑ ↓ → (giữ để lặp), nút đa nhiệm, mic, ẩn bàn phím.
         private func makeNavBar() -> UIView {
             func key(_ symbol: String?, _ title: String?, _ label: String, repeats: Bool = true,
                      _ action: @escaping () -> Void) -> UIButton {
@@ -295,11 +295,16 @@ struct TypingView: UIViewRepresentable {
                 s.spacing = 6
                 return s
             }
-            // Một hàng: ẩn bàn phím, mic (giữ để nói, ẩn được trong Cài đặt), ← ↑ ↓ →.
             // Bàn phím 65% chỉ dùng khi xoay ngang, không có nút chuyển.
-            var items: [UIView] = [key("keyboard.chevron.compact.down", nil, "Ẩn bàn phím", repeats: false) { [weak self] in
-                _ = self?.textView?.resignFirstResponder()
-            }]
+            // Cùng thứ tự hàng nút lúc bàn phím đóng: ← ↑ ↓ →, Quay lại, Home, Đa nhiệm, mic, bàn phím.
+            var items: [UIView] = [key("arrow.left", nil, "Trái", nav("left")), key("arrow.up", nil, "Lên", nav("up")),
+                                   key("arrow.down", nil, "Xuống", nav("down")), key("arrow.right", nil, "Phải", nav("right"))]
+            if bluetooth && UserDefaults.standard.bool(forKey: "multitaskKeys") {
+                for (icon, k, label) in [("arrow.uturn.backward", "back", "Quay lại"), ("house", "home", "Màn hình chính"),
+                                         ("square.stack", "switcher", "Đa nhiệm")] {
+                    items.append(key(icon, nil, label, repeats: false) { [weak self] in self?.hid?.system(k) })
+                }
+            }
             if userFlag("showMic") {
                 let mic = UIButton(configuration: .gray())
                 mic.configuration?.image = UIImage(systemName: "mic")
@@ -316,14 +321,9 @@ struct TypingView: UIViewRepresentable {
                 }, for: [.touchUpInside, .touchUpOutside, .touchCancel])
                 items.append(mic)
             }
-            items += [key("arrow.left", nil, "Trái", nav("left")), key("arrow.up", nil, "Lên", nav("up")),
-                      key("arrow.down", nil, "Xuống", nav("down")), key("arrow.right", nil, "Phải", nav("right"))]
-            if bluetooth && UserDefaults.standard.bool(forKey: "multitaskKeys") {
-                for (icon, k, label) in [("arrow.uturn.backward", "back", "Quay lại"), ("house", "home", "Màn hình chính"),
-                                         ("square.stack", "switcher", "Đa nhiệm")] {
-                    items.append(key(icon, nil, label, repeats: false) { [weak self] in self?.hid?.system(k) })
-                }
-            }
+            items.append(key("keyboard.chevron.compact.down", nil, "Ẩn bàn phím", repeats: false) { [weak self] in
+                _ = self?.textView?.resignFirstResponder()
+            })
             let content = row(items)
             content.translatesAutoresizingMaskIntoConstraints = false
 
