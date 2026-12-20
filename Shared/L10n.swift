@@ -60,7 +60,7 @@ enum L10n {
         "Ẩn bàn phím": "Hide keyboard",
         "Hiện bàn phím": "Show keyboard",
         "Ô gõ": "Text field",
-        "Nút đa nhiệm thay mũi tên": "System buttons instead of arrows",
+        "Nút Quay lại, Home, Đa nhiệm (Bluetooth)": "Back, Home, App switcher buttons (Bluetooth)",
         "Máy nhận": "Receiver",
         "Quay lại": "Back",
         "Màn hình chính": "Home",

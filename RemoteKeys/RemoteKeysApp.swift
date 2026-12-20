@@ -75,17 +75,7 @@ struct ContentView: View {
                     // Bàn phím iOS đang hiện thì các nút nằm trên thanh mũi tên, ô gõ dài hết.
                     // Ô gõ thấp (Bluetooth) thì các nút nằm ngang cho vừa.
                     // Ô gõ ẩn: hiện ← ↑ ↓ → thay chỗ (bàn phím hiện thì đã có trên thanh mũi tên).
-                    if !showField && !keyboardShown && multitaskKeys && bluetooth {
-                        ForEach([("arrow.uturn.backward", "back", "Quay lại"), ("house", "home", "Màn hình chính"),
-                                 ("square.stack", "switcher", "Đa nhiệm")], id: \.1) { icon, key, label in
-                            Button { hid.system(key) } label: {
-                                Image(systemName: icon).font(.body.weight(.semibold))
-                                    .frame(maxWidth: .infinity).frame(height: 48)
-                                    .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 12))
-                            }
-                            .accessibilityLabel(tr(label))
-                        }
-                    } else if !showField && !keyboardShown {
+                    if !showField && !keyboardShown {
                         ForEach([("arrow.left", "left", "Trái"), ("arrow.up", "up", "Lên"),
                                  ("arrow.down", "down", "Xuống"), ("arrow.right", "right", "Phải")], id: \.1) { icon, key, label in
                             Button { nav = (nav.id + 1, key) } label: {
@@ -94,6 +84,17 @@ struct ContentView: View {
                                     .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 12))
                             }
                             .buttonRepeatBehavior(.enabled)
+                            .accessibilityLabel(tr(label))
+                        }
+                    }
+                    if !showField && !keyboardShown && multitaskKeys && bluetooth {
+                        ForEach([("arrow.uturn.backward", "back", "Quay lại"), ("house", "home", "Màn hình chính"),
+                                 ("square.stack", "switcher", "Đa nhiệm")], id: \.1) { icon, key, label in
+                            Button { hid.system(key) } label: {
+                                Image(systemName: icon).font(.body.weight(.semibold))
+                                    .frame(maxWidth: .infinity).frame(height: 48)
+                                    .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 12))
+                            }
                             .accessibilityLabel(tr(label))
                         }
                     }
@@ -121,7 +122,7 @@ struct ContentView: View {
             }
             .overlay { if dictation.listening || dictation.error != nil { dictationBanner } }
             // Đổi ngôn ngữ / chỉ biểu tượng thì dựng lại phần UIKit (bàn phím, nhãn trackpad).
-            .id("\(language)-\(iconOnly)-\(keyboardMouse)-\(scrollStrip)-\(showMic)-\(showField)")
+            .id("\(language)-\(iconOnly)-\(keyboardMouse)-\(scrollStrip)-\(showMic)-\(showField)-\(multitaskKeys)")
             .padding(.horizontal, bluetooth ? 10 : 16)
             .padding(.bottom, 8)
             .navigationBarTitleDisplayMode(.inline)
@@ -227,15 +228,13 @@ struct SettingsView: View {
                 }
                 Section {
                     Toggle(tr("Ô gõ"), isOn: $showField)
-                    if !showField {
-                        Toggle(tr("Nút đa nhiệm thay mũi tên"), isOn: $multitaskKeys)
-                        if multitaskKeys {
-                            Picker(tr("Máy nhận"), selection: $targetOS) {
-                                Text("iPhone / iPad").tag(0)
-                                Text("Android").tag(1)
-                            }
-                            .pickerStyle(.segmented)
+                    Toggle(tr("Nút Quay lại, Home, Đa nhiệm (Bluetooth)"), isOn: $multitaskKeys)
+                    if multitaskKeys {
+                        Picker(tr("Máy nhận"), selection: $targetOS) {
+                            Text("iPhone / iPad").tag(0)
+                            Text("Android").tag(1)
                         }
+                        .pickerStyle(.segmented)
                     }
                     Toggle(tr("Trạng thái kết nối"), isOn: $showStatus)
                     Toggle(tr("Nút giữ để nói"), isOn: $showMic)

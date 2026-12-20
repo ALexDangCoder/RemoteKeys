@@ -124,7 +124,6 @@ struct TypingView: UIViewRepresentable {
             k.onEvent = { [weak self] in self?.handle($0) }
             return k
         }()
-        private lazy var navBar: UIView = makeNavBar()
         private lazy var mouseBar: UIView = makeMouseBar()
 
         init(onDelta: @escaping (Delta) -> Void) { self.onDelta = onDelta }
@@ -202,7 +201,7 @@ struct TypingView: UIViewRepresentable {
                 tv.inputAccessoryView = bluetooth ? mouseBar : nil
             } else {
                 tv.inputView = nil
-                tv.inputAccessoryView = navBar
+                tv.inputAccessoryView = makeNavBar() // dựng lại: nút đa nhiệm theo chế độ Bluetooth
             }
             tv.reloadInputViews()
         }
@@ -319,6 +318,12 @@ struct TypingView: UIViewRepresentable {
             }
             items += [key("arrow.left", nil, "Trái", nav("left")), key("arrow.up", nil, "Lên", nav("up")),
                       key("arrow.down", nil, "Xuống", nav("down")), key("arrow.right", nil, "Phải", nav("right"))]
+            if bluetooth && UserDefaults.standard.bool(forKey: "multitaskKeys") {
+                for (icon, k, label) in [("arrow.uturn.backward", "back", "Quay lại"), ("house", "home", "Màn hình chính"),
+                                         ("square.stack", "switcher", "Đa nhiệm")] {
+                    items.append(key(icon, nil, label, repeats: false) { [weak self] in self?.hid?.system(k) })
+                }
+            }
             let content = row(items)
             content.translatesAutoresizingMaskIntoConstraints = false
 
