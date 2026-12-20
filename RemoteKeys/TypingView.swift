@@ -187,7 +187,8 @@ struct TypingView: UIViewRepresentable {
                 let screen = tv.window?.windowScene?.screen.bounds.size ?? CGSize(width: 393, height: 852)
                 // Một chiều cao cho cả Wi-Fi và Bluetooth: iOS không đo lại bàn phím đang mở khi đổi chế độ,
                 // nên chiều cao khác nhau làm hàng nút chuột (Bluetooth) đè lên ô gõ.
-                keyboard65.preferredHeight = landscape ? min(screen.width, screen.height) * 0.54 : 270
+                // Ô gõ ẩn thì bàn phím cao lên lấp chỗ trống (chỉ đổi trong Cài đặt, lúc bàn phím đã đóng).
+                keyboard65.preferredHeight = landscape ? min(screen.width, screen.height) * (userFlag("showField") ? 0.54 : 0.68) : 270
                 keyboard65.hid = bluetooth ? hid : nil
                 tv.inputView = keyboard65
                 tv.inputAccessoryView = bluetooth ? mouseBar : nil

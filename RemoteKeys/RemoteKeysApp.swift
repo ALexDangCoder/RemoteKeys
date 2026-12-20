@@ -81,15 +81,9 @@ struct ContentView: View {
                     // Bàn phím iOS đang hiện thì các nút nằm trên thanh mũi tên, ô gõ dài hết.
                     // Ô gõ thấp (Bluetooth) thì các nút nằm ngang cho vừa.
                     if !showField { Spacer(minLength: 0) }
-                    if !keyboardShown || using65 {
+                    // Ô gõ ẩn + bàn phím đang hiện: gập cả hàng, khỏi để lại khoảng trống trên bàn phím.
+                    if !keyboardShown || (using65 && showField) {
                     (bluetooth ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 8))) {
-                        Button { showField.toggle() } label: {
-                            Image(systemName: showField ? "eye.slash" : "character.cursor.ibeam")
-                                .font(.body.weight(.semibold))
-                                .frame(width: 52, height: 48)
-                                .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 12))
-                        }
-                        .accessibilityLabel(tr(showField ? "Ẩn ô gõ" : "Hiện ô gõ"))
                         if showMic { micButton }
                         if bluetooth {
                             // Ẩn bàn phím để trackpad to hơn.
@@ -105,11 +99,11 @@ struct ContentView: View {
                     }
                     }
                 }
-                .frame(maxHeight: bluetooth ? 48 : .infinity)
+                .frame(maxHeight: !showField && keyboardShown ? 0 : bluetooth ? 48 : .infinity)
             }
             .overlay { if dictation.listening || dictation.error != nil { dictationBanner } }
             // Đổi ngôn ngữ / chỉ biểu tượng thì dựng lại phần UIKit (bàn phím, nhãn trackpad).
-            .id("\(language)-\(iconOnly)-\(keyboardMouse)-\(scrollStrip)-\(showMic)")
+            .id("\(language)-\(iconOnly)-\(keyboardMouse)-\(scrollStrip)-\(showMic)-\(showField)")
             .padding(.horizontal, bluetooth ? 10 : 16)
             .padding(.bottom, 8)
             .navigationBarTitleDisplayMode(.inline)
@@ -188,6 +182,7 @@ struct SettingsView: View {
     @AppStorage("showMic") private var showMic = true
     @AppStorage("showClearAll") private var showClearAll = true
     @AppStorage("keyboardMouse") private var keyboardMouse = true
+    @AppStorage("showField") private var showField = true
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -211,6 +206,7 @@ struct SettingsView: View {
                     Toggle(tr("Enter xong thì xóa ô gõ"), isOn: $clearOnEnter)
                 }
                 Section {
+                    Toggle(tr("Ô gõ"), isOn: $showField)
                     Toggle(tr("Trạng thái kết nối"), isOn: $showStatus)
                     Toggle(tr("Nút giữ để nói"), isOn: $showMic)
                     Toggle(tr("Nút ✕ xóa hết chữ (cả máy kia)"), isOn: $showClearAll)
